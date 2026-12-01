@@ -28,7 +28,7 @@ const seed={
     resumeLab:{items:[{id:'res1',assetId:'asset1',assetTitle:'소비자 조사',section:'경험',evidenceLevel:'A · 직접 증거',requirement:'고객 데이터 분석',rawBullet:'리뷰 분석',finalBullet:'고객 리뷰를 소재와 가격대로 분류 / 분석표 작성',detailText:'기준을 직접 정했다 / 분류 결과를 정리했다',factChecked:true,assetVerified:true,status:'final-ready'}],summary:'데이터 분석 경험 보유',skills:'Excel / PowerPoint',notes:'준비 메모'},
     coverLetterLab:{questions:[{id:'cover1',question:'브랜드 마케팅 지원동기는?',intent:'지원직무 이해',requirement:'고객 분석',claim:'고객 반응을 분석한 경험',assetIds:['asset1'],draft:'고객 리뷰를 기준별로 분류했다.\n그 결과를 팀원에게 공유했다.',factChecked:true,assetVerified:true,requirementAligned:true,status:'final-ready'}]},
     interviewLab:{questions:[{id:'inter1',question:'리뷰를 어떻게 분석했나요?',sourceType:'자소서 주장',category:'직무',assetId:'asset1',answerOutline:'기준 설정 / 분류 / 검토',followUps:'기준은 왜 정했나요? / 오류는 없었나요?',practice:'질문에 답변함 / 구체성 보완',improve:'근거 먼저 설명 / 예시 추가',factCheck:'검증완료',evidenceVerified:true,status:'ready'}],practiceNotes:'면접 연습 기록'},
-    humanFirst:{items:[{id:'human1',question:'브랜드 마케팅 지원동기는?',finalText:'고객 리뷰를 직접 분류했습니다.\n분류 기준을 바탕으로 팀 회의를 진행했습니다.',factChecked:true,coverReady:true,assetsVerified:true,status:'final-ready'}],consistency:{resumeCover:true,coverInterview:true,factLock:true},notes:'사실확인 완료'},
+    humanFirst:{items:[{id:'human1',coverId:'cover1',question:'브랜드 마케팅 지원동기는?',finalText:'고객 리뷰를 직접 분류했습니다.\n분류 기준을 바탕으로 팀 회의를 진행했습니다.',factChecked:true,coverReady:true,assetsVerified:true,status:'final-ready'}],consistency:{resumeCover:true,coverInterview:true,factLock:true},notes:'사실확인 완료'},
     jobPortfolio:{positioning:'고객 리뷰를 정리한 브랜드 마케팅 지원자',gap:'광고 성과 측정 경험 / 업계 이해',plan30:'공식 공고 분석 / 캠페인 사례 정리',plan90:'캠페인 보고서 작성 / 발표 연습',status:'draft',finalChecks:{gate:true,jd:true,facts:true,consistency:true,ready:false}}
   },
   meta:{createdAt:'2026-10-13T00:00:00.000Z',updatedAt:'2026-10-13T00:00:00.000Z'}
@@ -39,8 +39,7 @@ const screens=[
   {step:7,selector:'#resumeItems .jfResultBox',checks:[['#resumeItems .jfReadField',3]]},
   {step:8,selector:'#questionList .jfResultBox',checks:[['#questionList .jfReadField',5]]},
   {step:9,selector:'#questionList .jfResultBox',checks:[['#questionList .jfReadField',4]]},
-  {step:10,selector:'#humanList .jfResultBox',checks:[['#humanList .jfReadField',1]]},
-  {step:11,selector:'#portfolioPrint .portfolioDoc',checks:[['#portfolioPrint .portfolioSection',10],['#portfolioPrint .jfReadField',3]]}
+  {step:10,selector:'#portfolioPrint .portfolioDoc',checks:[['#portfolioPrint .portfolioSection',10],['#portfolioPrint .jfReadField',3]]}
 ];
 let failed=false;
 for(const width of [1280,390]){
@@ -51,7 +50,7 @@ for(const width of [1280,390]){
     await page.goto(base+'?course=INJE2026',{waitUntil:'networkidle'});
     await page.evaluate(({key,seed})=>localStorage.setItem(key,JSON.stringify(seed)),{key,seed});
     for(const screen of screens){
-      await page.evaluate(({key,step})=>{const state=JSON.parse(localStorage.getItem(key));state.activeStep=step;localStorage.setItem(key,JSON.stringify(state));},{key,step:screen.step});
+      await page.evaluate(({key,step})=>{const state=JSON.parse(localStorage.getItem(key));state.activeStep=step;state.meta=state.meta||{};state.meta.injeCoverIntegratedV1=true;localStorage.setItem(key,JSON.stringify(state));},{key,step:screen.step});
       await page.reload({waitUntil:'networkidle'});
       if(screen.step===6){await page.locator('#jf7Legacy').waitFor();await page.click('#jf7Legacy');}
       if(screen.step===7){
@@ -84,7 +83,7 @@ for(const width of [1280,390]){
       }
       if(screen.step===7)assert((await page.locator('#resumeItems').textContent()).includes('분류 결과를 정리했다'),'Existing Resume evidence disappeared');
       if(screen.step===8)assert((await page.locator('#questionList').textContent()).includes('그 결과를 팀원에게 공유했다'),'Cover Letter original draft disappeared');
-      if(screen.step===10)assert((await page.locator('#humanList').textContent()).includes('팀 회의를 진행했습니다'),'Human-First full answer disappeared');
+      if(screen.step===8)assert((await page.locator('#coverReviewWorkspace').textContent()).includes('팀 회의를 진행했습니다'),'Existing Human-First answer disappeared from STEP 9');
       const current=await page.evaluate(({key,keys})=>{const stored=JSON.parse(localStorage.getItem(key));return Object.fromEntries(keys.map(k=>[k,stored.artifacts[k]]));},{key,keys:artifactKeys});
       for(const k of artifactKeys)assert(JSON.stringify(current[k])===JSON.stringify(seed.artifacts[k]),'Browsing STEP '+(screen.step+1)+' modified saved '+k+' data');
       if(screen.step===9){
