@@ -6,7 +6,6 @@ export async function render(ctx){
   const displayStep=ctx.displayStep??13;
   if(ctx.courseConfig.researchMeasures)await prepareResearchMeasures(ctx);
   const s=ctx.getState(),jd=s.artifacts?.jdAnalyzer||{postings:[],selectedId:''},posting=jd.postings?.find(x=>x.id===jd.selectedId)||jd.postings?.[0];
-  const inje=ctx.displayStep!==undefined&&ctx.displayStep!==13;
   const saved=s.artifacts?.jobPortfolio||{positioning:'',gap:'',plan30:'',plan90:'',finalChecks:{gate:false,jd:false,facts:false,consistency:false,ready:false}};
   const data=structuredClone(saved);data.finalChecks=data.finalChecks||{};
   const root=document.getElementById('stepRoot');
@@ -84,7 +83,7 @@ function portfolioHtml(s,data,ctx){
       ${readField('핵심 행동',a.proof,ctx)}${readField('Evidence',a.fact,ctx)}${readField('JD Requirement',a.requirement,ctx)}
       <p class="muted small">${esc(a.evidenceLevel||'',ctx)}</p></div>`).join(''):'<p>검증된 Career Asset 없음</p>')}
     ${section('06 RESUME · FINAL READY',resumeReady.length?resumeReady.map((x,i)=>`<div class="portfolioItem"><b>Resume ${i+1}</b>${readValue(x.finalBullet||x.aiBullet||x.rawBullet,ctx)}</div>`).join(''):'<p>Final Ready Resume 없음</p>')}
-    ${section((ctx.displayStep!==undefined&&ctx.displayStep!==13)||['INJE2026','INJE-2026-2'].includes(String(s.profile?.courseCode||'').toUpperCase())?'07 자기소개서 · 최종 확인':'07 COVER LETTER · HUMAN-FIRST',humanReady.length?humanReady.map((x,i)=>`<div class="portfolioItem"><b>문항 ${i+1}</b>${readValue(x.finalText,ctx)}</div>`).join(''):coverReady.length?coverReady.map((x,i)=>`<div class="portfolioItem"><b>문항 ${i+1}</b>${readValue(x.finalAnswer||x.draft||x.rawAnswer,ctx)}</div>`).join(''):'<p>Final Ready Cover Letter 없음</p>')}
+    ${section(isInjePortfolio(s,ctx)?'07 자기소개서 · 최종 확인':'07 COVER LETTER · HUMAN-FIRST',isInjePortfolio(s,ctx)?integratedCoverHtml(r,ctx):humanReady.length?humanReady.map((x,i)=>`<div class="portfolioItem"><b>문항 ${i+1}</b>${readValue(x.finalText,ctx)}</div>`).join(''):coverReady.length?coverReady.map((x,i)=>`<div class="portfolioItem"><b>문항 ${i+1} · Human-First 편집 전</b>${readValue(x.finalAnswer||x.draft||x.rawAnswer,ctx)}</div>`).join(''):'<p>Final Ready Cover Letter 없음</p>')}
     ${section('08 INTERVIEW EVIDENCE · READY',interviewReady.length?interviewReady.slice(0,10).map(q=>`<div class="portfolioItem"><b>${esc(q.question,ctx)}</b>${readValue(q.answerOutline,ctx)}</div>`).join(''):'<p>Ready Interview Evidence 없음</p>')}
     ${section('09 CAREER FIT',selected?`<div class="portfolioItem"><b>${esc(resolveFit(selected,s),ctx)}</b>
       ${readField('선택 근거',selected.reasons,ctx)}${readField('Risk / GAP',selected.risks,ctx)}</div>`:'<p>중간 FIT 우선방향 미선택</p>')}
@@ -95,6 +94,8 @@ function portfolioHtml(s,data,ctx){
       ${readField('90일 행동계획',data.plan90||'—',ctx)}</div>`)}
   </article>`;
 }
+function isInjePortfolio(s,ctx){return ctx.displayStep!==undefined?ctx.displayStep!==13:['INJE2026','INJE-2026-2'].includes(String(s.profile?.courseCode||'').toUpperCase())&&s.mode!=='selective';}
+function integratedCoverHtml(r,ctx){const used=new Set(),rows=[];for(const q of r.coverReady){const old=r.humanReady.filter(x=>x.coverId===q.id).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')))[0];if(old)used.add(old.coverId);rows.push({question:q.question,text:q.humanReviewConfirmedAt?q.finalAnswer:old?.finalText||q.finalAnswer||q.draft||q.rawAnswer});}for(const x of r.humanReady){if(x.coverId&&(used.has(x.coverId)||r.coverReady.some(q=>q.id===x.coverId)))continue;rows.push({question:x.question,text:x.finalText});if(x.coverId)used.add(x.coverId);}return rows.length?rows.map((x,i)=>`<div class="portfolioItem"><b>문항 ${i+1} · ${esc(x.question||'',ctx)}</b>${readValue(x.text,ctx)}</div>`).join(''):'<p>최종 확인된 자기소개서 없음</p>';}
 function targetJdHtml(p,ctx){const gates=p.gates||[];return `<p><b>${esc(p.company,ctx)} · ${esc(p.jobTitle,ctx)}</b></p><p>${esc(p.analysisNote||'JD 핵심해석을 입력하세요.',ctx)}</p>${gates.length?`<p><b>Application Gate</b><br>${gates.map(g=>`${esc(g.text,ctx)} — ${esc(g.status||'미확인',ctx)}`).join('<br>')}</p>`:'<p><b>Application Gate</b> 별도 조건 미등록 / 확인 필요</p>'}<p class="muted small">${esc(p.url||'',ctx)}</p>`}
 function portfolioText(s,data){const temp={escapeHtml:x=>String(x??'')};return portfolioHtml(s,data,temp).replace(/<br\s*\/?>/gi,'\n').replace(/<\/li>/gi,'\n').replace(/<\/section>/gi,'\n\n').replace(/<\/p>/gi,'\n').replace(/<\/div>/gi,'\n').replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/\n{3,}/g,'\n\n').trim()}
 function selectedPosting(s){const jd=s.artifacts?.jdAnalyzer||{};return jd.postings?.find(x=>x.id===jd.selectedId)||jd.postings?.[0]}
