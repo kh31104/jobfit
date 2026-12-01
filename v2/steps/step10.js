@@ -233,7 +233,9 @@ export async function render(ctx){
       '2. WHY는 PREP, HOW는 STAR(특히 본인이 직접 한 행동), CAN은 두괄식+STAR가 적합한지 확인한다.',
       '3. 경험의 상황·본인 행동·판단 이유·결과·근거가 구체적인지 확인한다.',
       '4. 공고 정보가 있는 경우에만 해당 직무 요구사항과의 연결을 검토한다. 연습본에서는 기업·공고에 관한 사실을 만들어내지 않는다.',
-      '5. 원경험에 없는 성과·수치·역할을 추가하지 않는다. 과장·AI 상투어·불필요한 문장은 구체적으로 짚는다.',
+      '5. 원경험에 없는 성과·수치·역할을 추가하지 않는다. 학생의 실제 말과 비교해 문장별 유지·수정·삭제를 구분한다.',
+      'KH 문체 기준: 두괄식, 한 문항 한 메시지, 구체적 개인 행동과 결과, 자연스러운 종결어미. 이를 통해, 단순히 ~을 넘어, 성장의 계기, 기여하겠다 등 상투어와 기계적 3단 병렬은 맥락상 필요하지 않으면 제거한다. AI 작성 여부나 탐지율은 추정하지 않는다.',
+      '사실을 바꾸지 않는 교정 예시와 변경 이유를 제시한다. 최종 문장은 학생이 확인한다.',
       '6. 정보가 부족하면 확인 질문을 최대 3개 제시하고, 모르는 내용은 확인 필요라고 쓴다.',
       '7. 수정 예시가 필요하면 확인된 사실만 활용한다. 문장을 학생 대신 새 사실로 채우지 않는다.',
       '',
@@ -252,6 +254,7 @@ export async function render(ctx){
     const note=latest?.feedback?'검토 의견 저장됨':'검토 의견을 붙여넣을 수 있습니다';
     const preview=latest?.prompt||buildCoverReviewPrompt(q,rounds.length+1);
     const revisionDefault=q.finalAnswer||q.draft||q.rawAnswer||'';
+    const legacy=(ctx.getState().artifacts?.humanFirst?.items||[]).filter(x=>x.coverId===q.id&&String(x.finalText||'').trim()).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')))[0];
     const outputHistory=rounds.slice(-6).map((r,i)=>'<div class="jfReadField"><b>'+esc(String(rounds.length-Math.min(6,rounds.length)+i+1)+'차 AI 검토',ctx)+'</b><div class="jfDraftText">'+esc(r.feedback||'검토 의견 미입력',ctx)+'</div>'+(r.revisedAt?'<p class="help">학생 수정 내용 저장됨</p>':'')+'</div>').join('');
     box.innerHTML='<div class="callout info">이 단계는 자기소개서의 작성 내용만 AI로 검토합니다. AI가 실제 경험을 확인한 것은 아니므로 최종 사실확인은 학생이 다시 해야 합니다.</div>'
       +'<p class="help" id="coverReviewRoundStatus">'+esc((rounds.length||0)+'회 검토 요청 · '+note,ctx)+'</p>'
@@ -260,12 +263,16 @@ export async function render(ctx){
       +'<div class="field"><label for="coverReviewFeedback">AI가 알려준 수정 의견 · 붙여넣고 저장</label><textarea id="coverReviewFeedback" rows="5" placeholder="예: 첫 문장에 강점이 명확하지 않고 내 행동 설명이 부족합니다.">'+esc(working.feedbackDraft??latest?.feedback??'',ctx)+'</textarea></div>'
       +'<div class="actions"><button type="button" class="btn secondary" id="saveCoverReviewFeedback">검토 의견 저장</button></div>'
       +'<div class="field"><label for="coverReviewRevision">학생이 직접 수정한 답변</label><textarea id="coverReviewRevision" rows="10" placeholder="AI 검토 의견을 읽고 내가 직접 답변을 수정하세요.">'+esc(working.revisionDraft??revisionDefault,ctx)+'</textarea><p class="help">저장 후 원문은 수정본으로 바뀌지만, 사실확인 표시는 해제됩니다. 내용을 다시 확인한 다음 최종 완성으로 저장하세요.</p></div>'
+      +(legacy?'<details class="detailsBox"><summary>기존 STEP 11 작성 기록 (보존됨)</summary><div class="jfDraftText">'+esc(legacy.finalText,ctx)+'</div><button type="button" class="btn secondary" id="reuseLegacyHuman">기존 검토본을 수정란에 불러오기</button></details>':'')
       +'<div class="actions"><button type="button" class="btn primary" id="applyCoverRevision">학생 수정 내용 저장</button><button type="button" class="btn secondary" id="redoCoverReview">수정본 다시 AI 검토</button></div>'
+      +'<label class="checkRow"><input type="checkbox" id="coverReviewFactLock"><span>내가 직접 확인했습니다. 역할·기간·수치·성과는 실제 경험과 일치하며 면접에서 설명할 수 있습니다.</span></label><button type="button" class="btn primary" id="finishCoverReview">최종 답변 사실 확인 및 저장</button>'
       +'<details id="coverReviewHistory"><summary>이전 AI 검토 이력 ('+rounds.length+'회)</summary><div class="jfReadFields">'+(outputHistory||'<p class="help">아직 검토 이력이 없습니다.</p>')+'</div></details>';
     document.getElementById('previewCoverReview').addEventListener('click',()=>{document.getElementById('coverReviewPrompt').value=buildCoverReviewPrompt(q,rounds.length+1);status('검토할 내용을 확인했습니다. 복사한 뒤 ChatGPT에 붙여넣으세요.');});
     document.getElementById('copyCoverReview').addEventListener('click',()=>{const current=startReviewRound(q,false);if(current){document.getElementById('coverReviewPrompt').value=current.prompt;copy(current.prompt,ctx,'AI 검토 질문');renderReviewPanel();}});
     document.getElementById('saveCoverReviewFeedback').addEventListener('click',()=>saveReviewFeedback(q));
     document.getElementById('applyCoverRevision').addEventListener('click',()=>applyReviewRevision(q));
+    document.getElementById('reuseLegacyHuman')?.addEventListener('click',()=>{const el=document.getElementById('coverReviewRevision');el.value=legacy.finalText;el.dispatchEvent(new Event('input'));});
+    document.getElementById('finishCoverReview').addEventListener('click',()=>{const answer=document.getElementById('coverReviewRevision').value.trim();if(!answer||!document.getElementById('coverReviewFactLock').checked){status('최종 답변을 작성하고 사실 확인에 체크하세요.');return;}q.finalAnswer=answer;q.factChecked=true;q.status=!q.practiceMode&&q.postingId&&String(q.rawAnswer||'').trim()?'final-ready':'draft';q.updatedAt=new Date().toISOString();q.humanReviewConfirmedAt=q.updatedAt;data.reviewWorking[q.id]={...(data.reviewWorking[q.id]||{}),revisionDraft:answer};persist();renderAll();status('학생이 확인한 최종 답변을 저장했습니다.');});
     document.getElementById('redoCoverReview').addEventListener('click',()=>{const last=reviewRounds(q).at(-1);if(!last?.feedback||!last?.revisedAt){status('검토 의견을 저장하고 답변을 직접 수정한 뒤 재검토해 주세요.');return;}if(last.answerSnapshot===(q.finalAnswer||'')){status('수정된 내용이 없습니다. 답변을 수정한 뒤 재검토해 주세요.');return;}const next=startReviewRound(q,true);if(next){document.getElementById('coverReviewPrompt').value=next.prompt;copy(next.prompt,ctx,'재검토 질문');renderReviewPanel();}});
     ['feedback','revision'].forEach(k=>{const el=document.getElementById(k==='feedback'?'coverReviewFeedback':'coverReviewRevision');el.addEventListener('input',()=>{const draft=data.reviewWorking[q.id]||{};draft[k==='feedback'?'feedbackDraft':'revisionDraft']=el.value;data.reviewWorking[q.id]=draft;persist();});});
   }
@@ -380,7 +387,7 @@ function compactInjeCoverUi(root){
   saved.querySelector(':scope > h3').textContent='3. 저장한 문항 확인 · 수정·PDF';
   const help=saved.querySelector(':scope > p.help');
   if(help)help.textContent='저장한 문항을 수정하거나 PDF로 저장하세요. 연습용 문항은 연습용으로 표시됩니다. 확인 전 초안은 텍스트로 보관하세요.';
-  const ai=detail('coverAiReviewDisclosure','AI 검토 · 수정 · 재검토 (선택)');
+  const ai=detail('coverAiReviewDisclosure','AI 검토 · KH 문체 교정 · 최종 사실 확인 (선택)');
   move(review,ai);
   saved.insertAdjacentElement('afterend',ai);
   if(dashboard){
@@ -391,7 +398,7 @@ function compactInjeCoverUi(root){
 }
 
 function coverAiReviewBlock(){
-  return '<div class="hr"></div><div class="block" id="coverAiReview"><h3>4. AI 검토 → 학생 수정 → 재검토</h3><p class="help">3번에서 문항을 저장한 뒤, 검토할 문항을 선택하세요. AI 검토 의견은 복사해 사용하고, 수정은 학생이 직접 합니다.</p>'
+  return '<div class="hr"></div><div class="block" id="coverAiReview"><h3>4. AI 검토 · 문체 교정 · 최종 사실 확인</h3><p class="help">3번에서 문항을 저장한 뒤, 검토할 문항을 선택하세요. AI 검토 의견은 복사해 사용하고, 수정은 학생이 직접 합니다.</p>'
     +'<div class="field"><label for="coverReviewQuestion">검토할 자기소개서 문항</label><select id="coverReviewQuestion"><option value="">문항 선택</option></select></div>'
     +'<div id="coverReviewWorkspace"><p class="help">저장한 문항을 선택해 주세요.</p></div></div>';
 }
