@@ -252,9 +252,9 @@ export async function render(ctx){
     const q=reviewCurrent();if(!q){box.innerHTML='<p class="help">먼저 3번에서 자기소개서 문항을 저장해 주세요. 저장된 문항별로 검토할 수 있습니다.</p>';return;}
     const rounds=reviewRounds(q),latest=rounds[rounds.length-1],working=data.reviewWorking[q.id]||{};
     const note=latest?.feedback?'검토 의견 저장됨':'검토 의견을 붙여넣을 수 있습니다';
-    const preview=latest?.prompt||buildCoverReviewPrompt(q,rounds.length+1);
+    const preview=buildCoverReviewPrompt(q,rounds.length+1);
     const revisionDefault=q.finalAnswer||q.draft||q.rawAnswer||'';
-    const legacy=(ctx.getState().artifacts?.humanFirst?.items||[]).filter(x=>x.coverId===q.id&&String(x.finalText||'').trim()).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')))[0];
+    const legacy=(ctx.getState().artifacts?.humanFirst?.items||[]).filter(x=>(x.coverId===q.id||(!x.coverId&&x.question===q.question))&&String(x.finalText||'').trim()).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')))[0];
     const outputHistory=rounds.slice(-6).map((r,i)=>'<div class="jfReadField"><b>'+esc(String(rounds.length-Math.min(6,rounds.length)+i+1)+'차 AI 검토',ctx)+'</b><div class="jfDraftText">'+esc(r.feedback||'검토 의견 미입력',ctx)+'</div>'+(r.revisedAt?'<p class="help">학생 수정 내용 저장됨</p>':'')+'</div>').join('');
     box.innerHTML='<div class="callout info">이 단계는 자기소개서의 작성 내용만 AI로 검토합니다. AI가 실제 경험을 확인한 것은 아니므로 최종 사실확인은 학생이 다시 해야 합니다.</div>'
       +'<p class="help" id="coverReviewRoundStatus">'+esc((rounds.length||0)+'회 검토 요청 · '+note,ctx)+'</p>'
@@ -272,14 +272,14 @@ export async function render(ctx){
     document.getElementById('saveCoverReviewFeedback').addEventListener('click',()=>saveReviewFeedback(q));
     document.getElementById('applyCoverRevision').addEventListener('click',()=>applyReviewRevision(q));
     document.getElementById('reuseLegacyHuman')?.addEventListener('click',()=>{const el=document.getElementById('coverReviewRevision');el.value=legacy.finalText;el.dispatchEvent(new Event('input'));});
-    document.getElementById('finishCoverReview').addEventListener('click',()=>{const answer=document.getElementById('coverReviewRevision').value.trim();if(!answer||!document.getElementById('coverReviewFactLock').checked){status('최종 답변을 작성하고 사실 확인에 체크하세요.');return;}q.finalAnswer=answer;q.factChecked=true;q.status=!q.practiceMode&&q.postingId&&String(q.rawAnswer||'').trim()?'final-ready':'draft';q.updatedAt=new Date().toISOString();q.humanReviewConfirmedAt=q.updatedAt;data.reviewWorking[q.id]={...(data.reviewWorking[q.id]||{}),revisionDraft:answer};persist();renderAll();status('학생이 확인한 최종 답변을 저장했습니다.');});
+    document.getElementById('finishCoverReview').addEventListener('click',()=>{const answer=document.getElementById('coverReviewRevision').value.trim();if(!answer||!document.getElementById('coverReviewFactLock').checked){status('최종 답변을 작성하고 사실 확인에 체크하세요.');return;}q.finalAnswer=answer;q.factChecked=true;q.status=!q.practiceMode&&posting&&q.postingId===posting.id&&String(q.rawAnswer||'').trim()?'final-ready':'draft';q.updatedAt=new Date().toISOString();q.humanReviewConfirmedAt=q.updatedAt;data.reviewWorking[q.id]={...(data.reviewWorking[q.id]||{}),revisionDraft:answer};persist();renderAll();status('학생이 확인한 최종 답변을 저장했습니다.');});
     document.getElementById('redoCoverReview').addEventListener('click',()=>{const last=reviewRounds(q).at(-1);if(!last?.feedback||!last?.revisedAt){status('검토 의견을 저장하고 답변을 직접 수정한 뒤 재검토해 주세요.');return;}if(last.answerSnapshot===(q.finalAnswer||'')){status('수정된 내용이 없습니다. 답변을 수정한 뒤 재검토해 주세요.');return;}const next=startReviewRound(q,true);if(next){document.getElementById('coverReviewPrompt').value=next.prompt;copy(next.prompt,ctx,'재검토 질문');renderReviewPanel();}});
     ['feedback','revision'].forEach(k=>{const el=document.getElementById(k==='feedback'?'coverReviewFeedback':'coverReviewRevision');el.addEventListener('input',()=>{const draft=data.reviewWorking[q.id]||{};draft[k==='feedback'?'feedbackDraft':'revisionDraft']=el.value;data.reviewWorking[q.id]=draft;persist();});});
   }
   function startReviewRound(q,forceNew){
     if(!String(q.finalAnswer||q.draft||'').trim()){status('먼저 자기소개서 초안이나 최종 답변을 작성하고 저장해 주세요.');return null;}
     const rounds=reviewRounds(q),text=String(q.finalAnswer||q.draft||'').trim(),last=rounds.at(-1);
-    if(!forceNew&&last&&last.answerSnapshot===text)return last;
+    if(!forceNew&&last&&last.answerSnapshot===text&&String(last.prompt||'').includes('KH 문체 기준'))return last;
     const round={answerSnapshot:text,prompt:buildCoverReviewPrompt(q,rounds.length+1),requestedAt:new Date().toISOString(),feedback:''};
     rounds.push(round);data.reviewWorking[q.id]={feedbackDraft:'',revisionDraft:text};persist();return round;
   }
