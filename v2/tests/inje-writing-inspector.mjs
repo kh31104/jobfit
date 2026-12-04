@@ -25,15 +25,27 @@ for (const [label, engine, options] of configurations) {
   const browser = await engine.launch();
   try {
     const page = await browser.newPage(options);
+    const origin = new URL(base).origin;
+    await page.context().route('**/*', route => {
+      const request = route.request();
+      return new URL(request.url()).origin === origin && ['GET', 'HEAD'].includes(request.method())
+        ? route.continue() : route.abort();
+    });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(base + '?course=INJE2026');
     await page.locator('.stepBtn').first().waitFor();
-    await page.evaluate(([key, value]) => localStorage.setItem(key, JSON.stringify(value)), [storageKey, seed]);
-    await page.reload();
+    // Import a pre-upgrade backup using the student UI, including the retired step ID.
+    const backup = {...seed, assessments: {careerDNA: {}}};
+    page.once('dialog', dialog => dialog.accept());
+    await page.locator('#importFile').setInputFiles({
+      name:'old-inje-backup.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(backup))
+    });
+    await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.profile?.anonCode === 'JF26-TESTKH', storageKey);
     const field = page.locator('#finalAnswer');
     await field.waitFor({state:'attached'});
     assert.equal(await page.locator('.stepBtn.active').getAttribute('data-step'), '8');
+    assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).activeStep, storageKey), 8);
     assert.equal(await page.locator('.stepBtn[data-step="10"]').count(), 0);
     assert.match(await page.locator('.stepBtn').last().textContent(), /STEP 11 · AI Job Portfolio/);
     assert.equal(await page.locator('#khWritingRun').isVisible(), false);
