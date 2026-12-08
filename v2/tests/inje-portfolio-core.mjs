@@ -3,9 +3,10 @@ import {writeFile} from 'node:fs/promises';
 import {isInje,portfolioEvidence,planningPrompt,parsePortfolio,designPrompt} from '../injePortfolio.js';
 import {kScores,kcaasRows,studentKRecord,xlsx,K_VERSION} from '../kcaasExport.js';
 import {portfolioPptx} from '../portfolioPptx.js';
+import {portfolioScene,portfolioHtml,designSettings,THEMES,fontCss} from '../portfolioDesign.js';
 const measure=items=>({wordingVersion:K_VERSION,items});
 const state={profile:{courseCode:'INJE2026',anonCode:'JF26-TEST23'},assessments:{experienceCompetency:{experiences:[{id:'sim1',factChecked:true,title:'고객 리뷰 분류 프로젝트',period:'2026년 9월',role:'데이터 정리 담당',situation:'팀 과제에서 구매 후기 분석',challenge:'후기 60건의 분류 기준 정하기',action:'후기 60건을 가격·소재·배송으로 분류하고 팀원과 중복 기준을 조정함',result:'60건 분류표 완성 및 팀 발표에 활용',evidence:'가상의 분류표와 발표 자료'},{id:'unverified',title:'미확인',action:'미확인'}]}},research:{measurements:{pre:{capturedAt:'2026-09-07',kcaas:measure(Array(12).fill(3))},post:{capturedAt:'2026-12-09',kcaas:measure(Array(12).fill(4))}}}};
-const d={job:'브랜드 마케팅',requirements:'고객 반응 데이터 정리 및 콘텐츠 기획',experiences:portfolioEvidence(state),practice:true,color:'#1559A6',font:'맑은 고딕'};
+const d={job:'브랜드 마케팅',requirements:'고객 반응 데이터 정리 및 콘텐츠 기획',experiences:portfolioEvidence(state),practice:true,theme:'editorial',color:THEMES.editorial.primary,secondary:THEMES.editorial.secondary,font:'Noto Sans CJK KR',headingStyle:'label',iconStyle:'number'};
 assert(isInje(state));assert(!isInje({profile:{courseCode:'DONGA2026'}}));assert.equal(d.experiences.length,1);assert.match(planningPrompt(d),/가상 연습용/);
 const slide=(kind,experienceId,title,subtitle,blocks,insight,evidence,layout)=>({kind,experienceId,title,subtitle,blocks:blocks.map(([heading,text])=>({heading,text})),insight,evidence,layout});
 const plan={slides:[
@@ -15,7 +16,17 @@ slide('solution','sim1','분류 기준을 조정하고 발표 자료로 정리�
 ],checks:['실제 제출 전 실제 분류표 확인 필요']};
 d.plan=parsePortfolio(JSON.stringify(plan),d.experiences);d.confirmed=true;
 assert.equal(d.plan.slides.length,3);assert.match(designPrompt(d),/연습용/);assert.throws(()=>parsePortfolio(JSON.stringify({slides:plan.slides.slice(1)}),d.experiences));assert.throws(()=>parsePortfolio(JSON.stringify({...plan,slides:plan.slides.map((x,i)=>i===1?{...x,experienceId:'wrong'}:x)}),d.experiences));
+const scenes=d.plan.slides.map((s,i)=>portfolioScene(d,s,i));
+assert.deepEqual(scenes.map(x=>x.kind),['cover','overview','process']);
+assert.equal(scenes[0].font,'Noto Sans CJK KR');
+assert(scenes.flatMap(x=>x.shapes).every(x=>x.x>=0&&x.y>=0&&x.x+x.w<=1280.01&&x.y+x.h<=720.01));
+assert(scenes.every(sc=>sc.shapes.some(x=>x.type==='text'&&x.text==='연습용 가상 경험')));
+assert.notDeepEqual(portfolioScene({...d,color:'#123456'},d.plan.slides[0],0),scenes[0]);
+assert.match(portfolioHtml(d),/data-layout="process"/);assert.match(portfolioHtml(d),/Noto Sans CJK KR/);
+assert.match(designPrompt(d),/HTML/);assert.match(designPrompt(d),/Regular\/Bold/);
+assert.match(fontCss([{weight:400,url:'data:font/otf;base64,AA=='}]),/@font-face/);
+assert.equal(fontCss([{weight:400,url:'javascript:alert(1)'}]),'');
 const record=studentKRecord(state),rows=kcaasRows([record]);assert.equal(rows[0].변화_전체,1);assert.equal(rows[0].PRE_Q12,3);assert.equal(rows[0].POST_Q12,4);assert.equal(kScores({wordingVersion:K_VERSION,items:Array(12).fill(6)}),null);
 assert.equal(kcaasRows([{...record,pre_measurements:null}])[0].변화_전체,null);
-if(process.env.JOBFIT_SIM_DIR){const dir=process.env.JOBFIT_SIM_DIR;await writeFile(dir+'/JOBFIT_INJE_가상학생_포트폴리오.pptx',Buffer.from(await portfolioPptx(d).arrayBuffer()));await writeFile(dir+'/JOBFIT_INJE_가상학생_PRE_POST.xlsx',Buffer.from(await xlsx(rows).arrayBuffer()));}
+if(process.env.JOBFIT_SIM_DIR){const dir=process.env.JOBFIT_SIM_DIR;await writeFile(dir+'/JOBFIT_INJE_디자인개선_포트폴리오.html',portfolioHtml(d));await writeFile(dir+'/scene.json',JSON.stringify(scenes));await writeFile(dir+'/JOBFIT_INJE_디자인개선_포트폴리오.pptx',Buffer.from(await portfolioPptx(d).arrayBuffer()));await writeFile(dir+'/JOBFIT_INJE_가상학생_PRE_POST.xlsx',Buffer.from(await xlsx(rows).arrayBuffer()));}
 console.log('PASS INJE portfolio structure, practice labels, source filtering, K-CAAS valid pair and missing PRE');

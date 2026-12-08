@@ -1,4 +1,5 @@
 import {downloadPortfolioPptx} from './portfolioPptx.js';
+import {THEMES,FONTS,HEADINGS,ICONS,designSettings,SLIDE_CSS,fontCss,renderPortfolioSlides,portfolioHtml,downloadHtml} from './portfolioDesign.js';
 // INJE-only visual portfolio. Legacy jobPortfolio and all source records remain untouched.
 export const isInje=s=>['INJE2026','INJE-2026-2'].includes(String(s?.profile?.courseCode||'').toUpperCase());
 const clip=(s,n=350)=>String(s??'').trim().slice(0,n);
@@ -17,12 +18,28 @@ export function planningPrompt(d){
 - 표지 제목은 일하는 방식과 직무를 연결하고, 보조 문구는 실제 행동 또는 산출물로 뒷받침한다. 범용 포부·기업 칭찬 금지.
 - 개요: 맥락·기간·내 역할, 직접 행동 2~4개, 결과 1~3개, 직무 연결, 실제 증빙자료 자리. 해결: 문제 → 관찰/판단 → 실행 → 검증 → 결과. 근거에 맞춰 과정·전후 비교·산출물 주석 중 선택한다.
 - 개인 행동과 팀 결과를 분리한다. 같은 대상을 같은 기준으로 측정한 수치만 비교한다. 단위·분모·기간 보존. 목표는 달성 결과로 바꾸지 않는다. 수치가 없다면 실제 완료·채택·피드백만 쓴다. 없거나 불확실한 것은 확인 필요. 가상 경험은 모든 관련 장에 연습용으로 표시한다. AI 생성 이미지는 실제 증빙이 아니다.
-- 디자인은 16:9, 제목 짧게, 본문은 개조식, 요소별 글이 잘리지 않도록 검토한다. 같은 구성 반복 대신 실제 관계에 맞춘 도식 사용.
+- 디자인은 16:9, 한 장에 한 메시지. 표지는 지원 직무와 증거, 개요는 내 역할과 산출물, 해결 장은 관찰→판단→실행→검증의 논리. 각 카드에 중복 내용이 없는지 검토하고, 실제 사실에 맞춰 process(순서), comparison(동일 기준 비교), evidence(산출물), overview(맥락과 근거) 중 고른다. 근거 없는 그래프 금지. 제목은 구체적인 동사 중심, 본문은 짧게. 가독성을 위해 한 카드에 핵심 1개만 둔다.
 [출력 형식] JSON 객체 하나만 출력. markdown 코드펜스 금지. slides 배열 길이 정확히 ${1+2*d.experiences.length}개. 첫 장 kind=cover, 각 경험마다 overview, solution 순서. title 60자 이내, subtitle 100자 이내, blocks 1~4개(각 heading 25자, text 100자 이내), insight 100자 이내, evidence 100자 이내. 각 장의 experienceId는 입력 ID 그대로(표지는 빈 문자열). layout은 cover 또는 overview 또는 process 또는 comparison 또는 evidence. 확인이 필요한 내용은 checks에 기록.
 {"slides":[{"kind":"cover","experienceId":"","title":"제목","subtitle":"부제","layout":"cover","blocks":[{"heading":"핵심역량","text":"근거"}],"insight":"","evidence":""}],"checks":["확인할 점"]}`;
 }
-export const designPrompt=(d)=>`아래 학생 확인용 포트폴리오 기획을 기반으로 16:9 편집 가능한 PPTX를 제작해 주세요. 제목·본문·각 카드·도식은 수정 가능한 텍스트와 도형으로 만드세요. ${d.practice?"모든 장에 연습용 가상 경험 표시.":""} 색상 ${d.color}, 글꼴 ${d.font}. 한 장의 핵심이 명확하도록 여백·큰 제목·짧은 문구를 사용합니다. 수치·사실·장 순서는 고치거나 추가하지 마세요. 증빙 이미지가 없으면 자료 자리만 남기고, 가상·AI 이미지는 실제 자료로 표현하지 마세요. 잘린 글자·누락·단위 오류를 마지막에 검토하세요. PPTX 생성 기능이 없으면 동일한 장별 편집 지침을 제공하세요.\n${JSON.stringify(d.plan,null,2)}`;
-export const visualPrompt=(d)=>`16:9 취업 포트폴리오 표지용 컨셉 이미지. ${d.job} 직무와 실제 경험의 행동을 상징하는 장면: ${d.experiences.map(x=>x.title).join(', ')}. 왼쪽 45%는 제목을 넣을 깨끗한 여백, 우측에 주제 이미지. 색상 ${d.color}, 글자·로고·개인 얼굴·실제 증빙으로 오해할 표현 없이 제작. AI 생성 예시 이미지로 표기하여 사용.`;
+export const designPrompt=(d)=>{
+ const p=designSettings(d);
+ return `당신은 한국 대학생 취업 포트폴리오 전문 편집 디자이너입니다. 아래 기획 JSON은 학생이 확인한 원고입니다. 원고에 없는 성과·수치·경력·기관·증빙을 만들지 마세요. ${d.practice?'모든 장에 연습용 가상 경험을 표시하세요.':''}
+[출력]
+16:9 (1280×720) 슬라이드를 순서대로 담은 완결된 HTML 파일 1개. HTML 안에 CSS와 디자인 요소를 포함하고 스크립트·외부 CDN·원격 이미지는 사용하지 마세요. 사용자가 첨부한 글꼴 파일(Regular/Bold)이 있으면 실제 파일 바이트로 @font-face를 구성해 HTML에 내장합니다. 첨부가 없으면 글꼴 파일을 요청하거나 설치된 대체 글꼴을 명시한 HTML을 만듭니다. 파일을 생성할 수 없는 환경이면 완전한 HTML 소스를 반환합니다.
+[디자인 시스템]
+콘셉트: ${THEMES[p.theme].label}; 주색 ${p.primary}, 보조색 ${p.secondary}, 어두운 면 ${p.navy}, 밝은 면 ${p.tint}, 본문 ${p.ink}. 글꼴 ${p.font}, 제목 굵기 700, 본문 400. 제목 처리 ${HEADINGS[p.heading]}, 마커 ${ICONS[p.icon]}. 16:9 전체에 48~56px 여백, 제목 36~52px, 본문 20~25px, 보조정보 15~18px 권장. 줄 수에 맞춰 조정하되 13px 미만 금지. 색조 2개+중립색 이내, 읽기 대비 유지. 그림자·장식 남용 금지.
+[장별 디자인]
+- 표지: 지원 직무와 한 문장 포지셔닝을 큰 글자로, 근거 1~4개를 대비되는 보조 영역에 배치. 장식보다 실제 경험의 메시지가 먼저 보이게.
+- 경험 개요: 기간·역할·상황, 구체적인 개인 행동, 결과와 직무 연결을 서로 다른 시각 계층으로 표현. 검증된 자료가 있는 경우에만 증빙 자리 또는 실제 첨부 자료 사용.
+- 문제 해결: 문제/판단/실행/검증의 시간 흐름은 단계형 도식, 비교 가능한 동일 조건의 수치만 비교형, 산출물은 주석형. 실제 자료 유형에 맞게 2~4개의 영역을 설계. 모든 장을 동일 카드 복제로 만들지 않는다. 결과가 비교 가능하지 않으면 숫자 그래프를 만들지 않는다.
+- 키비주얼은 학생이 제공한 이미지 또는 명확히 표시된 AI 예시만 사용. 광고처럼 과장하지 않는다. 실제 증빙을 생성 이미지로 대체하지 않는다.
+[검수]
+원고 누락·변형, 영역 겹침, 줄바꿈, 16:9 인쇄 및 슬라이드 수, 글꼴 적용, 대비를 검토하고 수정한 뒤 HTML 제공. 각 장의 여백과 정렬을 일관되게 유지한다.
+[학생 확인 기획 JSON]
+${JSON.stringify(d.plan,null,2)}`;
+};
+export const visualPrompt=(d)=>`16:9 취업 포트폴리오 표지용 오리지널 콘셉트 이미지. 지원 직무 ${d.job}, 대표 경험 ${d.experiences.map(x=>x.title).join(', ')}. 실제 행동을 상징하는 주제를 하나만 고르고 주색 ${designSettings(d).primary}, 보조색 ${designSettings(d).secondary}에 맞춘 정제된 편집 디자인. 왼쪽 55%는 제목이 읽히는 여백, 오른쪽은 상징적인 시각 요소. 글자·로고·인물 신원·실제 증빙처럼 보이는 자료 금지. AI 생성 예시 이미지임을 명시.`;
 export function parsePortfolio(raw,ex){
   const p=JSON.parse(String(raw).trim().replace(/^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$/gi,''));
   if(!Array.isArray(p.slides)||p.slides.length!==1+ex.length*2)throw Error('표지 1장과 경험당 2장이 필요합니다.');
@@ -39,11 +56,12 @@ export function parsePortfolio(raw,ex){
 export function mountVisualPortfolio(host,ctx,jobs){
   const s=ctx.getState(),saved=s.artifacts?.injeVisualPortfolio||{},candidates=portfolioEvidence(s);
   const analyses=Object.values(s.artifacts?.jobDeepDive?.targetAnalyses||{}),initialJob=jobs?.[0]?.title||'',match=analyses.find(a=>a.jobTitle===initialJob),requirements=[match?.jobTable?.tasks,match?.jobTable?.competencies,match?.jobTable?.customerKpi].filter(Boolean).join('\n');
-  let d={job:initialJob,requirements,experiences:[],color:'#1559A6',font:'Noto Sans KR',plan:null,confirmed:false,practice:false,...structuredClone(saved)};
-  if(!/^#[0-9a-f]{6}$/i.test(d.color))d.color='#1559A6';if(!['Noto Sans KR','Arial','맑은 고딕'].includes(d.font))d.font='Noto Sans KR';
+  let d={job:initialJob,requirements,experiences:[],theme:'executive',color:'#1559A6',secondary:'#C39958',font:'Noto Sans KR',headingStyle:'line',iconStyle:'number',plan:null,confirmed:false,practice:false,...structuredClone(saved)};
+  const initial=designSettings(d);Object.assign(d,{theme:initial.theme,color:initial.primary,secondary:initial.secondary,font:initial.font,headingStyle:initial.heading,iconStyle:initial.icon});
+  let fontFiles=[];
   const esc=v=>ctx.escapeHtml(String(v??'')),el=id=>host.querySelector('#'+id);
   const save=()=>ctx.saveState({artifacts:{injeVisualPortfolio:d}});
-  host.innerHTML=`<style>.jfSlide{aspect-ratio:16/9;background:#fff;color:#172335;border:1px solid #cbd5e1;border-radius:8px;padding:4%;display:flex;flex-direction:column;gap:8px;overflow-wrap:anywhere;box-sizing:border-box}.jfSlide h2{font-size:clamp(15px,2.4vw,27px);margin:0}.jfSlide p{margin:0;font-size:clamp(11px,1.4vw,16px)}.jfSlideCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;flex:1}.jfSlideCards div{padding:8px;border:1px solid #dbe3ed;border-radius:6px;min-width:0}.jfSlideCards b{display:block;color:var(--jf-accent)}.jfSlideCover{justify-content:center}.jfSlideCover h2{font-size:clamp(23px,4vw,48px)}.jfSlideCover .jfSlideCards{flex:0}.jfSlideMeta{font-size:11px;color:#637085}.jfSlideList{display:grid;gap:16px}.jfSlideProcess{grid-template-columns:repeat(4,minmax(0,1fr))}@media(max-width:600px){.jfSlide{aspect-ratio:auto;min-height:220px}.jfSlideProcess{grid-template-columns:repeat(2,minmax(0,1fr))}}@media print{.jfSlide{aspect-ratio:16/9;break-after:page;border:0;border-radius:0}.jfSlideList{gap:0}}</style>
+  host.innerHTML=`<style id="vpSlideStyles">${SLIDE_CSS}.vpDesignGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.vpTheme{border:1px solid #cbd5e1;background:#fff;color:#172335;border-radius:10px;padding:12px;text-align:left;cursor:pointer}.vpTheme[aria-pressed="true"]{outline:2px solid #315df4;outline-offset:2px}.vpSwatch{display:inline-block;width:22px;height:14px;border-radius:3px;margin-right:4px}.vpDesignControls{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:14px 0}.vpDesignControls label{display:flex;flex-direction:column;gap:5px}.vpDesignControls select{max-width:100%}</style><style id="vpFontStyles"></style>
   <div class="summaryBox"><h3>01 · 지원직무 및 경험 선택</h3><p class="help">앞 단계에서 사실 확인한 경험을 선택하거나 새 경험을 직접 입력하세요. 수정은 포트폴리오에만 반영됩니다.</p>
   <label>지원직무 <input id="vpJob" class="input" list="vpJobs" value="${esc(d.job)}"><datalist id="vpJobs">${(jobs||[]).map(j=>`<option value="${esc(j.title)}"></option>`).join('')}</datalist></label><label>직무 요구·평가기준 (선택)<textarea id="vpReq">${esc(d.requirements)}</textarea></label>
   <div id="vpCandidates">${candidates.map((x,i)=>`<label class="checkRow"><input type="checkbox" data-vp-candidate="${i}" ${d.experiences.some(e=>e.id===x.id)?'checked':''}>${esc(x.title)} · STEP 3 사실확인</label>`).join('')||'<p class="help">저장된 검증 경험이 없습니다. 아래에서 직접 추가하세요.</p>'}</div>
@@ -51,18 +69,32 @@ export function mountVisualPortfolio(host,ctx,jobs){
   <label class="checkRow"><input type="checkbox" id="vpPractice" ${d.practice?'checked':''}>연습용 가상 경험입니다 (실제 제출 금지)</label></div>
   <div class="summaryBox"><h3>02 · AI 포트폴리오 기획</h3><p class="help">ChatGPT 또는 Claude에 프롬프트를 붙여넣고 답변 JSON을 아래에 붙여넣으세요. 개인식별정보는 제외하세요.</p>
   <button class="btn primary" id="vpPlanCopy">기획 프롬프트 복사</button><textarea id="vpRaw" rows="5" placeholder="AI 기획 답변 붙여넣기"></textarea><button class="btn primary" id="vpApply">기획 반영</button><div id="vpChecks"></div></div>
-  <div class="summaryBox"><h3>03 · 디자인</h3><label>색상 <input type="color" id="vpColor" value="${esc(d.color)}"></label> <label>서체 <select id="vpFont" class="input">${['Noto Sans KR','Arial','맑은 고딕'].map(f=>`<option ${d.font===f?'selected':''}>${f}</option>`).join('')}</select></label><div class="actions"><button class="btn secondary" id="vpPpt">PPTX 제작 프롬프트 복사</button><button class="btn secondary" id="vpVisual">표지 이미지 프롬프트 복사</button><button class="btn outline" id="vpRevise">슬라이드 수정 프롬프트 복사</button></div><p class="help">기본 PPTX는 여기서 저장하고, 외부 AI를 이용해 디자인을 더 수정할 수 있습니다. 이미지 생성 예시는 실제 증거와 구분하세요.</p></div>
-  <div class="summaryBox"><h3>04 · 확인 및 저장</h3><div id="vpPreview" class="jfSlideList"></div><label class="checkRow"><input type="checkbox" id="vpConfirm" ${d.confirmed?'checked':''}>실제 행동·수치·역할·이미지 출처를 원경험과 대조했습니다.</label><div class="actions"><button class="btn primary" id="vpPdf">미리보기 / PDF 저장</button><button class="btn secondary" id="vpNativePpt">PPTX 저장</button><button class="btn secondary" id="vpSave">저장</button></div><p id="vpStatus" role="status" class="status"></p></div>`;
+  <div class="summaryBox"><h3>03 · 디자인</h3><p class="help">직무에 어울리는 콘셉트를 선택하면 표지, 제목, 배경, 도식과 색상이 바뀝니다. 아래 색·글꼴은 직접 변경할 수 있습니다.</p><div class="vpDesignGrid">${Object.entries(THEMES).map(([k,t])=>`<button type="button" class="vpTheme" data-vp-theme="${k}" aria-pressed="${d.theme===k}"><span class="vpSwatch" style="background:${t.primary}"></span><span class="vpSwatch" style="background:${t.secondary}"></span><br>${esc(t.label)}</button>`).join('')}</div>
+  <div class="vpDesignControls"><label>주색 <input type="color" id="vpColor" value="${esc(d.color)}"></label><label>보조색 <input type="color" id="vpSecondary" value="${esc(d.secondary)}"></label><label>글꼴 <select id="vpFont" class="input">${FONTS.map(f=>`<option ${d.font===f?'selected':''}>${f}</option>`).join('')}</select></label><label>제목 스타일 <select id="vpHeading" class="input">${Object.entries(HEADINGS).map(([k,l])=>`<option value="${k}" ${d.headingStyle===k?'selected':''}>${l}</option>`).join('')}</select></label><label>마커 <select id="vpIcon" class="input">${Object.entries(ICONS).map(([k,l])=>`<option value="${k}" ${d.iconStyle===k?'selected':''}>${l}</option>`).join('')}</select></label></div>
+  <details><summary>글꼴 파일 직접 적용 (선택)</summary><p class="help">사용 권한이 있는 Regular/Bold TTF·OTF·WOFF 파일을 선택하면 미리보기와 HTML에 직접 적용합니다. 글꼴 파일은 현재 페이지에서만 보관하며, PPTX는 선택한 글꼴을 PC에 설치해야 동일하게 보입니다.</p><label>Regular <input id="vpFontRegular" type="file" accept=".ttf,.otf,.woff,.woff2"></label><label>Bold <input id="vpFontBold" type="file" accept=".ttf,.otf,.woff,.woff2"></label><p id="vpFontStatus" class="help">첨부하지 않으면 설치된 글꼴 또는 대체 글꼴을 사용합니다.</p><a href="https://fonts.google.com/noto/specimen/Noto+Sans+KR" rel="noopener" target="_blank">Noto Sans KR 글꼴 받기</a></details>
+  <div class="actions"><button class="btn primary" id="vpPpt">고급 HTML 디자인 프롬프트 복사</button><button class="btn secondary" id="vpVisual">키비주얼 이미지 프롬프트 복사</button><button class="btn outline" id="vpRevise">슬라이드 수정 프롬프트 복사</button></div><p class="help">기본 미리보기와 PPTX도 선택한 디자인을 반영합니다. 더 세밀한 개별 장 디자인은 Claude 또는 HTML 제작이 가능한 AI에 기획과 글꼴 파일을 전달하세요.</p></div>
+  <div class="summaryBox"><h3>04 · 확인 및 저장</h3><div id="vpPreview" class="jfSlideList"></div><label class="checkRow"><input type="checkbox" id="vpConfirm" ${d.confirmed?'checked':''}>실제 행동·수치·역할·이미지 출처를 원경험과 대조했습니다.</label><div class="actions"><button class="btn primary" id="vpPdf">미리보기 / PDF 저장</button><button class="btn secondary" id="vpNativePpt">PPTX 저장</button><button class="btn secondary" id="vpHtml">HTML 저장</button><button class="btn secondary" id="vpSave">저장</button></div><p id="vpStatus" role="status" class="status"></p></div>`;
   const status=t=>{el('vpStatus').textContent=t;ctx.toast(t)};
   const invalidate=()=>{d.confirmed=false;el('vpConfirm').checked=false;d.plan=null;renderSlides();save()};
-  function readSettings(){d.job=el('vpJob').value.trim();d.requirements=el('vpReq').value.trim();d.practice=el('vpPractice').checked;d.color=el('vpColor').value;d.font=el('vpFont').value}
+  function readSettings(){d.job=el('vpJob').value.trim();d.requirements=el('vpReq').value.trim();d.practice=el('vpPractice').checked;d.color=el('vpColor').value;d.secondary=el('vpSecondary').value;d.font=el('vpFont').value;d.headingStyle=el('vpHeading').value;d.iconStyle=el('vpIcon').value}
   function renderExperiences(){el('vpExperiences').innerHTML=d.experiences.map((x,i)=>`<div class="summaryBox"><b>경험 ${i+1}</b>${[['title','경험명'],['period','기간'],['role','내 역할'],['situation','상황'],['task','해결 목표'],['action','내 행동'],['judgment','판단 이유'],['result','결과'],['evidence','증빙']].map(([k,l])=>`<label>${l}<textarea data-vp-i="${i}" data-vp-key="${k}" rows="2">${esc(x[k])}</textarea></label>`).join('')}<button class="btn outline" data-vp-remove="${i}">이 경험 빼기</button></div>`).join('');
     el('vpExperiences').querySelectorAll('[data-vp-key]').forEach(a=>a.onchange=()=>{d.experiences[+a.dataset.vpI][a.dataset.vpKey]=a.value;invalidate()});
     el('vpExperiences').querySelectorAll('[data-vp-remove]').forEach(b=>b.onclick=()=>{d.experiences.splice(+b.dataset.vpRemove,1);host.querySelectorAll('[data-vp-candidate]').forEach(c=>c.checked=d.experiences.some(x=>x.id===candidates[+c.dataset.vpCandidate].id));renderExperiences();invalidate()});}
-  function renderSlides(){el('vpChecks').textContent=d.plan?.checks?.length?'확인 필요: '+d.plan.checks.join(' · '):'';el('vpPreview').innerHTML=(d.plan?.slides||[]).map((x,i)=>`<article class="jfSlide ${x.kind==='cover'?'jfSlideCover':''}" style="--jf-accent:${esc(d.color)};font-family:${esc(d.font)},sans-serif"><div class="jfSlideMeta">${i+1} / ${d.plan.slides.length} · ${esc(d.job)} ${d.practice?' · 연습용 가상 경험':''}</div><h2 style="color:${esc(d.color)}">${esc(x.title)}</h2><p>${esc(x.subtitle)}</p><div class="jfSlideCards ${x.layout==='process'?'jfSlideProcess':''}">${x.blocks.map(b=>`<div><b>${esc(b.heading)}</b><p>${esc(b.text)}</p></div>`).join('')}</div><p><b>${esc(x.insight)}</b></p><p class="jfSlideMeta">${esc(x.evidence)}</p></article>`).join('')||'<p class="help">기획을 반영하면 슬라이드가 표시됩니다.</p>'}
+  function renderSlides(){el('vpChecks').textContent=d.plan?.checks?.length?'확인 필요: '+d.plan.checks.join(' · '):'';el('vpPreview').innerHTML=renderPortfolioSlides(d,fontFiles)||'<p class="help">기획을 반영하면 슬라이드가 표시됩니다.</p>'}
+  function refreshDesign(){readSettings();renderSlides();save()}
+  host.querySelectorAll('[data-vp-theme]').forEach(b=>b.onclick=()=>{d.theme=b.dataset.vpTheme;el('vpColor').value=THEMES[d.theme].primary;el('vpSecondary').value=THEMES[d.theme].secondary;el('vpHeading').value=THEMES[d.theme].heading;el('vpIcon').value=THEMES[d.theme].icon;host.querySelectorAll('[data-vp-theme]').forEach(t=>t.setAttribute('aria-pressed',String(t===b)));refreshDesign()});
+  const applyFontFile=async(input,weight)=>{try{const file=input.files?.[0];if(!file){fontFiles=fontFiles.filter(f=>f.weight!==weight)}else{
+    if(file.size>12*1024*1024)throw Error('글꼴은 각 12MB 이하만 가능합니다.');
+    const ext=file.name.split('.').pop().toLowerCase(),types={ttf:'font/ttf',otf:'font/otf',woff:'font/woff',woff2:'font/woff2'};
+    if(!types[ext])throw Error('지원하지 않는 글꼴 형식입니다.');
+    const buffer=await file.arrayBuffer(),face=new FontFace('JOBFIT-Test',buffer,{weight:String(weight)});await face.load();
+    const url=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve('data:'+types[ext]+';base64,'+String(r.result).split(',')[1]);r.onerror=reject;r.readAsDataURL(file)});
+    fontFiles=fontFiles.filter(f=>f.weight!==weight);fontFiles.push({weight,url});
+   }el('vpFontStyles').textContent=fontCss(fontFiles);el('vpFontStatus').textContent=fontFiles.length+'개 글꼴 파일 적용됨 · HTML에 포함됩니다.';renderSlides();}catch(e){input.value='';el('vpFontStatus').textContent='글꼴 적용 실패: '+e.message}};
+  el('vpFontRegular').onchange=()=>applyFontFile(el('vpFontRegular'),400);el('vpFontBold').onchange=()=>applyFontFile(el('vpFontBold'),700);
   const valid=()=>{readSettings();if(!d.job||!d.experiences.length||d.experiences.length>5||d.experiences.some(x=>!clip(x.title)||!clip(x.action)))throw Error('지원직무와 경험 1~5개의 경험명·내 행동을 입력하세요.');};
   const copy=async t=>{try{await navigator.clipboard.writeText(t);status('복사했습니다.')}catch{el('vpRaw').value=t;status('자동 복사 실패: 표시된 텍스트를 직접 복사하세요.')}};
-  for(const id of ['vpJob','vpReq','vpPractice'])el(id).onchange=()=>{readSettings();invalidate()};for(const id of ['vpColor','vpFont'])el(id).onchange=()=>{readSettings();renderSlides();save()};
+  for(const id of ['vpJob','vpReq','vpPractice'])el(id).onchange=()=>{readSettings();invalidate()};for(const id of ['vpColor','vpSecondary','vpHeading','vpIcon'])el(id).onchange=refreshDesign;el('vpFont').onchange=()=>{fontFiles=[];el('vpFontRegular').value='';el('vpFontBold').value='';el('vpFontStyles').textContent='';el('vpFontStatus').textContent='선택 글꼴은 설치된 글꼴 또는 대체 글꼴로 표시됩니다.';refreshDesign()};
   host.querySelectorAll('[data-vp-candidate]').forEach(c=>c.onchange=()=>{const x=candidates[+c.dataset.vpCandidate];if(c.checked){if(d.experiences.length>=5){c.checked=false;return status('최대 5개 선택하세요.')}d.experiences.push({...x})}else d.experiences=d.experiences.filter(e=>e.id!==x.id);renderExperiences();invalidate()});
   el('vpAdd').onclick=()=>{if(d.experiences.length>=5)return status('최대 5개 선택하세요.');d.experiences.push({id:'manual-'+Date.now(),title:'',action:'',verified:false});renderExperiences();invalidate()};
   el('vpPlanCopy').onclick=()=>{try{valid();save();copy(planningPrompt(d))}catch(e){status(e.message)}};
@@ -70,11 +102,12 @@ export function mountVisualPortfolio(host,ctx,jobs){
   const requirePlan=()=>{if(!d.plan)throw Error('먼저 기획 답변을 반영하세요.')};
   el('vpPpt').onclick=()=>{try{requirePlan();copy(designPrompt(d))}catch(e){status(e.message)}};
   el('vpVisual').onclick=()=>{try{valid();copy(visualPrompt(d))}catch(e){status(e.message)}};
-  el('vpRevise').onclick=()=>{try{requirePlan();copy('선택한 장의 문구나 도식을 수정해 주세요. 먼저 수정 장 번호와 원하는 변경점을 질문하세요. 나머지 장, 경험 ID, 사실은 유지하고 동일 JSON 전체를 반환하세요.\n'+JSON.stringify(d.plan))}catch(e){status(e.message)}};
+  el('vpRevise').onclick=()=>{try{requirePlan();copy('현재 HTML 포트폴리오에서 수정할 장 번호와 원하는 변경점을 먼저 질문하세요. 다른 장·검증된 사실·수치는 유지하세요. 글꼴, 색상, 읽기 대비, 16:9와 인쇄 규격을 준수하고 수정된 전체 HTML을 반환하세요.\n'+designPrompt(d))}catch(e){status(e.message)}};
   el('vpConfirm').onchange=()=>{d.confirmed=el('vpConfirm').checked;save()};
   el('vpSave').onclick=()=>{readSettings();save();status('현재 포트폴리오를 저장했습니다.')};
   el('vpNativePpt').onclick=()=>{try{requirePlan();if(!d.confirmed)throw Error('원경험과 대조한 뒤 최종 확인을 체크하세요.');downloadPortfolioPptx(d);status('PPTX 다운로드를 시작했습니다.')}catch(e){status(e.message)}};
-  el('vpPdf').onclick=()=>{try{requirePlan();if(!d.confirmed)throw Error('원경험과 대조한 뒤 최종 확인을 체크하세요.');const w=window.open('','_blank');if(!w)throw Error('팝업을 허용한 뒤 다시 시도하세요.');w.document.write('<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>JOBFIT 포트폴리오</title><style>@page{size:16in 9in;margin:0}body{margin:0}'+host.querySelector('style').textContent+'@media print{.jfSlide{height:9in;width:16in;box-sizing:border-box}.jfSlide h2{font-size:32pt}.jfSlide p{font-size:20pt}.jfSlideCover h2{font-size:48pt}.jfSlide:last-child{break-after:auto}}</style></head><body>'+el('vpPreview').innerHTML+'</body></html>');w.document.close();w.focus();w.print()}catch(e){status(e.message)}};
+  el('vpHtml').onclick=()=>{try{requirePlan();if(!d.confirmed)throw Error('원경험과 대조한 뒤 최종 확인을 체크하세요.');downloadHtml(d,fontFiles);status('디자인 HTML 다운로드를 시작했습니다.')}catch(e){status(e.message)}};
+  el('vpPdf').onclick=()=>{try{requirePlan();if(!d.confirmed)throw Error('원경험과 대조한 뒤 최종 확인을 체크하세요.');const w=window.open('','_blank');if(!w)throw Error('팝업을 허용한 뒤 다시 시도하세요.');w.document.write(portfolioHtml(d,fontFiles));w.document.close();w.focus();const print=()=>w.print();if(w.document.fonts?.ready)w.document.fonts.ready.then(print,print);else print()}catch(e){status(e.message)}};
   if(d.plan)el('vpRaw').value=JSON.stringify(d.plan,null,2);
   renderExperiences();renderSlides();
 }
