@@ -50,6 +50,24 @@ try{
   assert(!step2Text.includes('경험 분석 전 강점행동 9문항'),'STEP2 legacy strength-measure copy remains');
 
   await page.locator('.stepBtn[data-step="11"]').click();
+  await page.waitForSelector('#vpJob');
+  await page.locator('#vpJob').fill('브랜드 마케팅');
+  await page.locator('#vpAdd').click();
+  await page.locator('[data-vp-key="title"]').fill('가상 후기 분류');
+  await page.locator('[data-vp-key="action"]').fill('가상 후기 60건을 분류했다');
+  await page.locator('#vpPractice').check();
+  const experienceId=await page.evaluate(()=>JSON.parse(localStorage.getItem('jobfit:v2:learner')).artifacts.injeVisualPortfolio.experiences[0].id);
+  const mk=(kind,id,title)=>({kind,experienceId:id,title,subtitle:'가상 학생',blocks:[{heading:'내 행동',text:'가상 후기 60건을 분류했다'}],insight:'연습용',evidence:'가상 자료',layout:kind==='solution'?'process':kind});
+  await page.locator('#vpRaw').fill(JSON.stringify({slides:[mk('cover','','고객 분석'),mk('overview',experienceId,'경험 개요'),mk('solution',experienceId,'해결 과정')],checks:[]}));
+  await page.locator('#vpApply').click();
+  assert(await page.locator('#vpPreview .jfSlide').count()===3,'Portfolio slide count');
+  await page.locator('#vpConfirm').check();
+  const download=page.waitForEvent('download');
+  await page.locator('#vpNativePpt').click();
+  assert((await download).suggestedFilename().endsWith('.pptx'),'PPTX download failed');
+  await page.reload({waitUntil:'networkidle'});
+  assert(await page.locator('#vpPreview .jfSlide').count()===3,'Portfolio not saved');
+  assert(await page.locator('#vpConfirm').isChecked(),'Portfolio review not saved');
   await page.locator('#injePostTab').click();
   await page.waitForSelector('#injeKcaasSave');
   const postK=page.locator('[data-measure="post-kcaas"]');
