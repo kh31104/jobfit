@@ -91,10 +91,12 @@ for (const [label, engine, options] of configurations) {
     await page.locator('.stepBtn[data-step="9"]').click();
     await page.locator('#injeInterviewAdvancedDisclosure').evaluate(el => {el.open = true;});
     await page.locator('#nextStep').click();
+    await page.locator('#injeLegacyTab').click();
     await page.locator('#portfolioPrint').waitFor();
     assert.equal(await page.locator('.stepBtn.active').getAttribute('data-step'), '11');
     assert.match(await page.locator('#stepRoot .kicker').first().textContent(), /STEP 11/);
     await page.reload();
+    await page.locator('#injeLegacyTab').click();
     await page.locator('#portfolioPrint').waitFor();
     assert.equal((await artifacts()).jobPortfolio.positioning, seed.artifacts.jobPortfolio.positioning);
     assert.deepEqual(errors, []);

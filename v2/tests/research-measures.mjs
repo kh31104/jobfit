@@ -50,10 +50,16 @@ try{
   assert(!step2Text.includes('경험 분석 전 강점행동 9문항'),'STEP2 legacy strength-measure copy remains');
 
   await page.locator('.stepBtn[data-step="11"]').click();
-  await page.waitForSelector('#postMeasureSave');
-  const postS=page.locator('[data-measure="post-sudco"]');
-  assert(await postS.count()===9,'POST SUDCO count must be 9');
-  assert((await attrs(postS,'data-scale-version')).every(v=>v===S_VERSION),'POST SUDCO version mismatch');
+  await page.locator('#injePostTab').click();
+  await page.waitForSelector('#injeKcaasSave');
+  const postK=page.locator('[data-measure="post-kcaas"]');
+  assert(await postK.count()===12,'POST K-CAAS count must be 12');
+  assert(await page.locator('[data-measure="post-sudco"]').count()===0,'INJE POST must omit SUDCO');
+  for(let i=0;i<12;i++)await postK.nth(i).fill('4');
+  await page.locator('#injeKcaasSave').click();
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('jobfit:v2:learner')).research?.measurements?.post?.kcaas?.items?.length===12);
+  const after=await page.evaluate(()=>JSON.parse(localStorage.getItem('jobfit:v2:learner')).research.measurements);
+  assert(JSON.stringify(pre)===JSON.stringify(after.pre),'PRE was changed by POST');
 
   await page.locator('.stepBtn[data-step="0"]').click();
   await page.waitForSelector('[data-measure="pre-kcaas"]');

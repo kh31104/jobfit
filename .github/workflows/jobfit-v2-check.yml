@@ -67,6 +67,7 @@ jobs:
           node v2/tests/report-readability.mjs
           node --check v2/research.js
           node --check v2/researchBackend.js
+          node v2/tests/inje-portfolio-core.mjs
           node --check v2/researchMeasures.js
           node --check v2/careerDnaUx.js
           node --check instructor/app.js

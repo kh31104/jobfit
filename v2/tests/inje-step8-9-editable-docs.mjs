@@ -251,6 +251,7 @@ for(const width of [1280,390]){
 
     await page.evaluate(key=>{const s=JSON.parse(localStorage.getItem(key));s.activeStep=11;localStorage.setItem(key,JSON.stringify(s));},key);
     await page.reload({waitUntil:'networkidle'});
+    await page.locator('#injeLegacyTab').click();
     await page.locator('#portfolioPrint').waitFor();
     assert((await page.locator('#portfolioPrint').innerText()).includes('기준별로 직접 분류했습니다.'),'Edited cover final not forwarded to portfolio');
     await page.evaluate(key=>{

@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import {writeFile} from 'node:fs/promises';
+import {isInje,portfolioEvidence,planningPrompt,parsePortfolio,designPrompt} from '../injePortfolio.js';
+import {kScores,kcaasRows,studentKRecord,xlsx,K_VERSION} from '../kcaasExport.js';
+import {portfolioPptx} from '../portfolioPptx.js';
+const measure=items=>({wordingVersion:K_VERSION,items});
+const state={profile:{courseCode:'INJE2026',anonCode:'JF26-TEST23'},assessments:{experienceCompetency:{experiences:[{id:'sim1',factChecked:true,title:'고객 리뷰 분류 프로젝트',period:'2026년 9월',role:'데이터 정리 담당',situation:'팀 과제에서 구매 후기 분석',challenge:'후기 60건의 분류 기준 정하기',action:'후기 60건을 가격·소재·배송으로 분류하고 팀원과 중복 기준을 조정함',result:'60건 분류표 완성 및 팀 발표에 활용',evidence:'가상의 분류표와 발표 자료'},{id:'unverified',title:'미확인',action:'미확인'}]}},research:{measurements:{pre:{capturedAt:'2026-09-07',kcaas:measure(Array(12).fill(3))},post:{capturedAt:'2026-12-09',kcaas:measure(Array(12).fill(4))}}}};
+const d={job:'브랜드 마케팅',requirements:'고객 반응 데이터 정리 및 콘텐츠 기획',experiences:portfolioEvidence(state),practice:true,color:'#1559A6',font:'맑은 고딕'};
+assert(isInje(state));assert(!isInje({profile:{courseCode:'DONGA2026'}}));assert.equal(d.experiences.length,1);assert.match(planningPrompt(d),/가상 연습용/);
+const slide=(kind,experienceId,title,subtitle,blocks,insight,evidence,layout)=>({kind,experienceId,title,subtitle,blocks:blocks.map(([heading,text])=>({heading,text})),insight,evidence,layout});
+const plan={slides:[
+slide('cover','','고객 반응을 분류해 기획의 근거를 만드는 사람','브랜드 마케팅 지원 포트폴리오 · 가상 대학생',[['고객 분석','후기 60건 분류'],['기획 근거','팀 발표 자료에 분류표 활용']],'근거가 있는 고객 이해부터 시작합니다.','연습용 예시 · 실제 증빙 아님','cover'),
+slide('overview','sim1','구매 후기 60건을 읽고 분류 기준을 정했다','2026년 9월 · 팀 과제 · 데이터 정리 담당',[['상황','구매 후기에서 고객 반응을 찾아야 했다.'],['내 역할','가격·소재·배송 기준으로 후기 60건을 직접 분류했다.'],['결과','60건 분류표를 완성해 팀 발표에 사용했다.'],['직무 연결','고객 의견을 콘텐츠 기획의 참고 자료로 활용할 수 있다.']],'고객 의견을 비교할 수 있는 형태로 정리했다.','가상 분류표·발표 자료 위치','overview'),
+slide('solution','sim1','분류 기준을 조정하고 발표 자료로 정리했다','문제 – 기준 – 실행 – 결과',[['문제','후기별 비교 기준이 필요했다.'],['판단','가격·소재·배송 세 항목을 기준으로 선택했다.'],['실행','60건을 분류하고 팀원과 중복 기준을 조정했다.'],['결과','분류표 완성 및 발표 활용. 판매 성과는 확인하지 않았다.']],'실제 성과와 직무 적용 가능성을 구분했다.','가상 사례 · 수치와 자료 모두 연습용','process')
+],checks:['실제 제출 전 실제 분류표 확인 필요']};
+d.plan=parsePortfolio(JSON.stringify(plan),d.experiences);d.confirmed=true;
+assert.equal(d.plan.slides.length,3);assert.match(designPrompt(d),/연습용/);assert.throws(()=>parsePortfolio(JSON.stringify({slides:plan.slides.slice(1)}),d.experiences));assert.throws(()=>parsePortfolio(JSON.stringify({...plan,slides:plan.slides.map((x,i)=>i===1?{...x,experienceId:'wrong'}:x)}),d.experiences));
+const record=studentKRecord(state),rows=kcaasRows([record]);assert.equal(rows[0].변화_전체,1);assert.equal(rows[0].PRE_Q12,3);assert.equal(rows[0].POST_Q12,4);assert.equal(kScores({wordingVersion:K_VERSION,items:Array(12).fill(6)}),null);
+assert.equal(kcaasRows([{...record,pre_measurements:null}])[0].변화_전체,null);
+if(process.env.JOBFIT_SIM_DIR){const dir=process.env.JOBFIT_SIM_DIR;await writeFile(dir+'/JOBFIT_INJE_가상학생_포트폴리오.pptx',Buffer.from(await portfolioPptx(d).arrayBuffer()));await writeFile(dir+'/JOBFIT_INJE_가상학생_PRE_POST.xlsx',Buffer.from(await xlsx(rows).arrayBuffer()));}
+console.log('PASS INJE portfolio structure, practice labels, source filtering, K-CAAS valid pair and missing PRE');
