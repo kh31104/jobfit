@@ -1,9 +1,10 @@
 import { chromium } from 'playwright';
 
 const base=process.env.JOBFIT_TEST_URL||'http://127.0.0.1:8765/v2/';
-const browser=await chromium.launch({headless:true});
+const browser=await chromium.launch({headless:true,...(process.env.JOBFIT_CHROMIUM?{executablePath:process.env.JOBFIT_CHROMIUM}:{})});
 const context=await browser.newContext({viewport:{width:1280,height:1000}});
 const page=await context.newPage();
+if(process.env.JOBFIT_FONT_DIR)await page.route('https://cdn.jsdelivr.net/gh/projectnoonnu/**',r=>r.fulfill({path:process.env.JOBFIT_FONT_DIR+'/'+r.request().url().split('/').pop(),contentType:'font/woff',headers:{'Access-Control-Allow-Origin':'*'}}));
 const errors=[];
 page.on('pageerror',e=>errors.push(e.message));
 page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
@@ -58,18 +59,23 @@ try{
   await page.locator('#vpPractice').check();
   const experienceId=await page.evaluate(()=>JSON.parse(localStorage.getItem('jobfit:v2:learner')).artifacts.injeVisualPortfolio.experiences[0].id);
   const mk=(kind,id,title)=>({kind,experienceId:id,title,subtitle:'가상 학생',blocks:[{heading:'내 행동',text:'가상 후기 60건을 분류했다'}],insight:'연습용',evidence:'가상 자료',layout:kind==='solution'?'process':kind});
+  await page.locator('#vpDraft').click();
+  assert(await page.locator('#vpPreview .jfSlide').count()===3,'Direct draft slide count');
   await page.locator('#vpRaw').fill(JSON.stringify({slides:[mk('cover','','고객 분석'),mk('overview',experienceId,'경험 개요'),mk('solution',experienceId,'해결 과정')],checks:[]}));
   await page.locator('#vpApply').click();
   assert(await page.locator('#vpPreview .jfSlide').count()===3,'Portfolio slide count');
-  await page.locator('[data-vp-theme="editorial"]').click();
-  assert(await page.locator('#vpColor').inputValue()==='#4b287c','Editorial color did not apply');
-  await page.locator('#vpFont').selectOption('Noto Serif KR');
+  assert(await page.locator('#vpFont option').count()===2,'Only two fonts should be offered');
+  await page.locator('#vpFont').selectOption('이사만루체');
   await page.waitForFunction(()=>document.querySelector('#vpFontStatus')?.textContent.includes('실제 글꼴 적용 완료'));
   assert((await page.locator('#vpPreview .jfSlide').first().getAttribute('style')).includes('JOBFIT-Uploaded'),'Loaded font not applied');
   assert(await page.evaluate(()=>Array.from(document.fonts).filter(f=>f.family.includes('JOBFIT-Uploaded')&&f.status==='loaded').length>=2),'Actual Regular/Bold fonts not loaded');
   assert(await page.locator('#vpPreview [data-layout="cover"]').count()===1,'Cover layout missing');
+  const photo=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=64;c.height=32;const g=c.getContext('2d');g.fillStyle='#3475a8';g.fillRect(0,0,64,32);return c.toDataURL('image/png').split(',')[1]});
+  await page.locator('[data-vp-photo]').setInputFiles({name:'test.png',mimeType:'image/png',buffer:Buffer.from(photo,'base64')});
+  await page.waitForSelector('#vpPreview img');
   await page.locator('#vpConfirm').check();
   const htmlDownload=page.waitForEvent('download');
+  await page.locator('#vpHtml').locator('xpath=ancestor::details').evaluate(e=>e.open=true);
   await page.locator('#vpHtml').click();
   assert((await htmlDownload).suggestedFilename().endsWith('.html'),'HTML download failed');
   const fixed=page.waitForEvent('download');
@@ -80,9 +86,9 @@ try{
   assert((await download).suggestedFilename().endsWith('.pptx'),'PPTX download failed');
   await page.reload({waitUntil:'networkidle'});
   assert(await page.locator('#vpPreview .jfSlide').count()===3,'Portfolio not saved');
-  assert(await page.locator('#vpConfirm').isChecked(),'Portfolio review not saved');
-  assert(await page.locator('#vpFont').inputValue()==='Noto Serif KR','Font not saved');
-  assert(await page.locator('#vpColor').inputValue()==='#4b287c','Theme not saved');
+  assert(!(await page.locator('#vpConfirm').isChecked()),'Reattached photo must be reviewed after reload');
+  assert(await page.locator('#vpFont').inputValue()==='이사만루체','Font not saved');
+
   await page.locator('#injePostTab').click();
   await page.waitForSelector('#injeKcaasSave');
   const postK=page.locator('[data-measure="post-kcaas"]');

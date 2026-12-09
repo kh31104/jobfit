@@ -1,6 +1,6 @@
 import {readValue,readField,READABLE_STYLES} from './readableResults.js';
 import {prepareResearchMeasures,renderMeasurePanel,bindMeasurePanel,renderInjeKcaas,bindInjeKcaas} from '../researchMeasures.js?v=3';
-import {mountVisualPortfolio,isInje} from '../injePortfolio.js?v=3';
+import {mountVisualPortfolio,isInje} from '../injePortfolio.js?v=4';
 import {activeTargetJobs} from '../quickStart.js?v=1';
 
 export async function render(ctx){
@@ -12,9 +12,9 @@ export async function render(ctx){
   const root=document.getElementById('stepRoot');
 
   root.innerHTML=`<section class="card portfolioStage jobfitReadable">${READABLE_STYLES}
-    <div class="sectionHead"><div><div class="kicker">STEP ${displayStep}</div><h2>AI Job Portfolio</h2><p>한 학기 동안 검증한 Career Evidence를 실제 지원 가능한 Job Application Package로 조립합니다.</p></div><span class="badge">14주차 · Workshop</span></div>
-    <div class="progress"><span style="width:100%"></span></div>
-    <div class="callout good"><b>14주차의 역할</b><br>새로운 내용을 만들어 채우는 시간이 아닙니다. Jobfit에 누적된 결과 중 <b>검증된 자료를 선택·편집·최종확인</b>합니다.</div>
+    <div class="sectionHead"><div><div class="kicker">STEP ${displayStep}</div><h2>AI Job Portfolio</h2><p>${inje?'앞 단계에서 검증한 경험으로 지원용 포트폴리오를 만드세요.':'한 학기 동안 검증한 Career Evidence를 실제 지원 가능한 Job Application Package로 조립합니다.'}</p></div><span class="badge">14주차 · Workshop</span></div>
+    ${inje?'':'<div class="progress"><span style="width:100%"></span></div>'}
+    ${inje?'':'<div class="callout good"><b>14주차의 역할</b><br>새로운 내용을 만들어 채우는 시간이 아닙니다. Jobfit에 누적된 결과 중 <b>검증된 자료를 선택·편집·최종확인</b>합니다.</div>'}
 
     ${inje?`<div class="actions" role="group" aria-label="STEP 11 모드"><button class="btn primary" id="injePortfolioTab">취업 포트폴리오</button><button class="btn secondary" id="injePostTab">학기 말 검사</button><button class="btn outline" id="injeLegacyTab">기존 종합보고서</button></div><div id="injePortfolioHost"></div><div id="injePostHost" hidden>${ctx.courseConfig.researchMeasures?renderInjeKcaas(ctx):'<p>현재 검사가 비활성화되어 있습니다.</p>'}</div><div id="injeLegacyHost" hidden>`:''}
     <div class="block"><h3>1. Portfolio Readiness</h3><div id="portfolioReadiness">${readinessHtml(s,ctx)}</div></div>
