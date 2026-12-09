@@ -1,3 +1,4 @@
+import {findExperienceGuides,PROBLEM_GUIDES,EXPERIENCE_GROUPS} from '../experienceGuide.js';
 import assert from 'node:assert/strict';
 import {writeFile} from 'node:fs/promises';
 import {isInje,portfolioEvidence,planningPrompt,parsePortfolio,designPrompt,draftPortfolio,jobRequirements,relatedEvidence} from '../injePortfolio.js';
@@ -32,4 +33,10 @@ if(process.env.JOBFIT_SIM_DIR){const dir=process.env.JOBFIT_SIM_DIR;await writeF
 assert.equal(jobRequirements({artifacts:{jobExplorer:{candidates:[{id:'j1',title:'품질관리'}],targetCombos:[{id:'t1',jobId:'j1',priority:1}]},jobDeepDive:{targetAnalyses:{t1:{jobTable:{tasks:'시료 검사'}}}}}},'품질관리'),'시료 검사');
 assert.match(portfolioHtml(d,[],{printControls:true}),/id="jfPrintAgain"/);
 assert.doesNotMatch(portfolioHtml(d),/id="jfPrintAgain"/);
+assert.equal(PROBLEM_GUIDES.length,15);
+assert.equal(EXPERIENCE_GROUPS.flatMap(x=>x.activities).length,58);
+assert.equal(findExperienceGuides().length,870);
+assert.equal(findExperienceGuides({scope:'교외',group:'아르바이트',activity:'카페'}).length,15);
+assert.equal(findExperienceGuides({query:'카페 고객',axis:'고객·이용자 불만'}).length,1);
+assert(findExperienceGuides().every(x=>x.problem.endsWith('?')&&x.action.endsWith('?')&&x.result.endsWith('?')));
 console.log('PASS INJE portfolio structure, practice labels, source filtering, K-CAAS valid pair and missing PRE');

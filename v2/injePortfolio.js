@@ -98,8 +98,8 @@ export function mountVisualPortfolio(host,ctx,jobs){
   <div class="summaryBox"><h3>01 · 직무와 대표 경험 고르기</h3><p class="help">앞에서 작성한 경험 중 지원 직무와 가까운 1~5개만 선택하세요.</p>
   <label>지원직무 <input id="vpJob" class="input" list="vpJobs" value="${esc(d.job)}"><datalist id="vpJobs">${options.map(j=>`<option value="${esc(j.title)}"></option>`).join('')}</datalist></label>
   <details><summary>직무 요구 확인 · 선택</summary><textarea id="vpReq" placeholder="STEP 5 직무분석 자동 불러오기">${esc(d.requirements)}</textarea></details>
-  <div id="vpCandidates">${candidates.map((x,i)=>`<label class="checkRow"><input type="checkbox" data-vp-candidate="${i}" ${d.experiences.some(e=>e.id===x.id)?'checked':''}>${esc(x.title)} · STEP 3 사실확인</label>`).join('')||'<p class="help">저장된 검증 경험이 없습니다. 아래에서 직접 추가하세요.</p>'}</div>
-  <div class="actions"><button class="btn secondary" id="vpAdd">새 경험 추가 (선택)</button></div><div id="vpExperiences"></div>
+  <div id="vpCandidates">${candidates.map((x,i)=>`<label class="checkRow"><input type="checkbox" data-vp-candidate="${i}" ${d.experiences.some(e=>e.id===x.id)?'checked':''}>${esc(x.title)} · STEP 3 사실확인</label>`).join('')||'<p class="help">저장된 검증 경험이 없습니다. STEP 3에서 경험을 정리하거나 아래 직접 입력을 이용하세요.</p>'}</div>
+  <div class="actions"><button type="button" class="btn primary" id="vpGoStep3">새 경험 정리하기 · STEP 3 →</button></div><p class="help">STEP 3에서 경험을 저장하고 돌아오면 목록에 자동으로 나타납니다.</p><details><summary>STEP 3 없이 직접 입력 (선택)</summary><div class="actions"><button class="btn secondary" id="vpAdd">새 경험 직접 입력</button></div></details><div id="vpExperiences"></div>
   <label class="checkRow"><input type="checkbox" id="vpPractice" ${d.practice?'checked':''}>가상 경험으로 연습하기</label></div>
   <div class="summaryBox"><h3>02 · AI 포트폴리오 만들기</h3><p class="help">기획 프롬프트를 복사해 ChatGPT 또는 Claude에 붙여넣고 답변을 가져오세요. 직접 입력한 내용으로 바로 기본 초안을 만들 수도 있습니다.</p>
   <div class="actions"><button class="btn primary" id="vpPlanCopy">AI 기획 프롬프트 복사</button><button class="btn secondary" id="vpDraft">기본 초안 바로 만들기</button></div>
@@ -144,6 +144,7 @@ export function mountVisualPortfolio(host,ctx,jobs){
   for(const id of ['vpReq','vpPractice'])el(id).onchange=()=>{readSettings();invalidate()};
   el('vpFont').onchange=()=>{el('vpFontRegular').value='';el('vpFontBold').value='';refreshDesign();changeFont()};
   host.querySelectorAll('[data-vp-candidate]').forEach(c=>c.onchange=()=>{const x=candidates[+c.dataset.vpCandidate];if(c.checked){if(d.experiences.length>=5){c.checked=false;return status('최대 5개 선택하세요.')}d.experiences.push({...x})}else {d.experiences=d.experiences.filter(e=>e.id!==x.id);d.photoIds=d.photoIds.filter(id=>id!==x.id);delete images[x.id];}renderExperiences();invalidate()});
+  el('vpGoStep3').onclick=()=>{if(Object.keys(images).length&&!confirm('STEP 3에서 돌아오면 증빙 사진은 다시 첨부해야 합니다. 이동할까요?'))return;readSettings();d.rawDraft=el('vpRaw').value;save();ctx.navigate(2)};
   el('vpAdd').onclick=()=>{if(d.experiences.length>=5)return status('최대 5개 선택하세요.');d.experiences.push({id:'manual-'+Date.now(),title:'',action:'',verified:false});renderExperiences();invalidate()};
   el('vpPlanCopy').onclick=()=>{try{valid();save();copy(planningPrompt({...d,related:relatedEvidence(s,d)}))}catch(e){status(e.message)}};
   el('vpDraft').onclick=()=>{try{valid();d.plan=draftPortfolio(d);d.stale=false;d.confirmed=false;el('vpConfirm').checked=false;save();renderSlides();status('기본 초안을 만들었습니다.')}catch(e){status(e.message)}};
@@ -154,6 +155,7 @@ export function mountVisualPortfolio(host,ctx,jobs){
   el('vpFixedPpt').onclick=async()=>{try{requirePlan();if(!d.confirmed)throw Error('원경험과 대조한 뒤 최종 확인을 체크하세요.');await requireFonts();await downloadFixedPortfolioPptx(view(),fontFiles.length?'JOBFIT-Uploaded':d.font);status('글꼴 고정 PPTX 다운로드를 시작했습니다.')}catch(e){status(e.message)}};
   el('vpHtml').onclick=async()=>{try{requirePlan();if(!d.confirmed)throw Error('원경험과 대조한 뒤 최종 확인을 체크하세요.');await requireFonts();downloadHtml(view(),fontFiles);status('디자인 HTML 다운로드를 시작했습니다.')}catch(e){status(e.message)}};
   el('vpPdf').onclick=async()=>{let w;try{requirePlan();if(!d.confirmed)throw Error('원경험과 대조한 뒤 최종 확인을 체크하세요.');w=window.open('','_blank');if(!w)throw Error('팝업을 허용한 뒤 다시 시도하세요.');await requireFonts();w.document.write(portfolioHtml(view(),fontFiles,{printControls:true}));w.document.close();w.focus();const print=()=>{try{w.print()}catch{}};w.document.getElementById('jfPrintAgain')?.addEventListener('click',print);await w.document.fonts?.ready;await Promise.all([...w.document.images].map(img=>Promise.resolve().then(()=>img.decode?.()).catch(()=>{})));print()}catch(e){w?.close();status(e.message)}};
-  if(d.plan)el('vpRaw').value=JSON.stringify(d.plan,null,2);
+  if(typeof d.rawDraft==='string')el('vpRaw').value=d.rawDraft;else if(d.plan)el('vpRaw').value=JSON.stringify(d.plan,null,2);
+  el('vpRaw').onchange=()=>{d.rawDraft=el('vpRaw').value;save()};
   renderExperiences();renderSlides();changeFont();
 }

@@ -1,4 +1,5 @@
-import {isInje} from '../injePortfolio.js';
+import {isInje} from '../injePortfolio.js?v=6';
+import {mountExperienceGuide} from '../experienceGuide.js?v=1';
 const WEEK4_VERSION='experience-competency-step3-v11';
 const COMPETENCY_DICTIONARY=[
   ['C01','의사소통','설명·질문·경청·문서작성·정보전달'],
@@ -33,14 +34,17 @@ export async function render(ctx){
   const best3=normalizeBest3(saved.best3||legacyBest3);
   const representativeKey=saved.representativeKey||state.assessments?.careerRoadmap?.representativeKey||'';
   const root=document.getElementById('stepRoot');
+  const injeGuide=isInje(state)&&state.mode!=='selective';
 
   root.innerHTML=`<section class="card experienceCompetencyWeek4">
     ${styleBlock()}
     <div class="sectionHead"><div><div class="kicker">STEP 3 · EXPERIENCE & COMPETENCY</div><h2>나의 경험에서 직무역량 찾기</h2><p><b>대표 경험 1개</b>를 골라 실제 행동을 확인하고, 다음 직무탐색에 쓸 역량 근거로 정리합니다.</p></div></div>
+    ${injeGuide?'<div class="actions"><button type="button" class="btn outline" id="returnInjePortfolio">STEP 11 포트폴리오로 이동 →</button></div>':''}
     <div class="progress"><span style="width:25%"></span></div>
     <div class="callout info"><b>STEP 3 흐름</b> · 01 경험리스트·대표 경험 선택 → 02 AI 경험 인터뷰 → 03 STAR 사실확인 → 04 역량 확인 → 05 결과 확인 → 06 Career Asset 저장</div>
 
     <div class="block"><div class="moduleHead"><span>01</span><div><h3>대표 경험 선택</h3><p>STEP 2 Career DNA는 참고만 하고, 실제로 내가 행동했던 경험 하나를 고릅니다.</p></div></div>
+      ${injeGuide?'<div id="injeExperienceGuideHost"></div>':''}
       <div class="summaryBox"><h4>내 경험리스트 · 한 경험당 한 줄</h4><p class="help">학업·프로젝트, 동아리·대외활동, 연구, 인턴·알바, 공모전, 직무·개인 경험, 성공·실패, 몰입 경험을 떠올려 보세요. 먼저 이름만 적어도 됩니다.</p>
         <div class="grid2">${sel('inventoryCategory','경험 분류','',CATEGORIES,ctx)}${txt('inventoryTitle','경험 이름 한 줄','','예: 카페 아르바이트',ctx)}</div>
         <div class="actions"><button class="btn secondary" id="addInventory" type="button">경험리스트에 추가</button></div><div id="inventoryList"></div>
@@ -112,6 +116,15 @@ export async function render(ctx){
   document.getElementById('saveExp').addEventListener('click',saveExperience);
   document.getElementById('useRepresentative').addEventListener('click',useRepresentative);
   renderInventory();
+  if(injeGuide){
+    mountExperienceGuide(document.getElementById('injeExperienceGuideHost'),entry=>{
+      const items=ctx.getState().assessments?.experienceCompetency?.inventory||[];
+      if(items.some(x=>x.title===entry.title&&x.category===entry.category))return false;
+      ctx.saveState({assessments:{experienceCompetency:{inventory:[...items,{id:crypto.randomUUID(),...entry}]}}});
+      renderInventory();return true;
+    });
+    document.getElementById('returnInjePortfolio').onclick=()=>{saveDraft();ctx.navigate(13)};
+  }
   document.getElementById('addInventory').addEventListener('click',addInventory);
   document.getElementById('inventoryTitle').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addInventory()}});
   document.getElementById('saveAssetBank').addEventListener('click',()=>{if(!verifiedExperiences(currentExperiences()).length){ctx.toast('사실확인을 마친 경험을 먼저 저장해 주세요.');return;}saveWeek4(false);ctx.toast('사실확인된 경험 원본을 저장·갱신했습니다.');});
@@ -121,8 +134,8 @@ export async function render(ctx){
     try{await navigator.clipboard.writeText(JSON.stringify(bank,null,2));ctx.toast('경험 원본을 복사했습니다.');}catch{ctx.toast('복사하지 못했습니다. 다시 시도해 주세요.');}
   });
   const section=root.querySelector('.experienceCompetencyWeek4');
-  section.addEventListener('input',e=>{if(e.target.matches('input,textarea'))saveDraft()});
-  section.addEventListener('change',e=>{if(e.target.matches('input,select'))saveDraft()});
+  section.addEventListener('input',e=>{if(!e.target.closest('#injeExperienceGuideHost')&&e.target.matches('input,textarea'))saveDraft()});
+  section.addEventListener('change',e=>{if(!e.target.closest('#injeExperienceGuideHost')&&e.target.matches('input,select'))saveDraft()});
   document.getElementById('nextStep').addEventListener('click',()=>{
     saveWeek4(false);
     const ready=currentExperiences().some(x=>x?.factChecked&&String(x?.action||'').trim());
@@ -168,9 +181,10 @@ export async function render(ctx){
   function bankFor(items){return {...(ctx.getState().artifacts?.careerAssetBank||{}),version:1,items:verifiedExperiences(items).map(x=>({...x,sourceExperienceId:x.id})),updatedAt:new Date().toISOString()}}
   function renderInventory(){
     const items=ctx.getState().assessments?.experienceCompetency?.inventory||[],box=document.getElementById('inventoryList');
-    box.innerHTML=items.length?items.map(x=>`<div class="summaryBox" style="margin-top:8px"><b>${ctx.escapeHtml(x.title)}</b> <small>${ctx.escapeHtml(x.category||'기타')}</small><div class="actions"><button class="btn outline smallBtn" data-inventory-use="${ctx.escapeHtml(x.id)}">이 경험 분석하기</button><button class="btn danger smallBtn" data-inventory-delete="${ctx.escapeHtml(x.id)}">리스트에서 삭제</button></div></div>`).join(''):'<p class="help">생각나는 경험을 추가한 뒤, 내가 한 행동을 구체적으로 설명할 수 있는 경험부터 고르세요.</p>';
+    box.innerHTML=items.length?items.map(x=>`<div class="summaryBox" style="margin-top:8px"><b>${ctx.escapeHtml(x.title)}</b> <small>${ctx.escapeHtml(x.category||'기타')}${injeGuide&&x.guide?.axis?' · '+ctx.escapeHtml(x.guide.axis):''}</small><div class="actions"><button class="btn outline smallBtn" data-inventory-use="${ctx.escapeHtml(x.id)}">이 경험 분석하기</button><button class="btn danger smallBtn" data-inventory-delete="${ctx.escapeHtml(x.id)}">리스트에서 삭제</button></div></div>`).join(''):'<p class="help">생각나는 경험을 추가한 뒤, 내가 한 행동을 구체적으로 설명할 수 있는 경험부터 고르세요.</p>';
     box.querySelectorAll('[data-inventory-use]').forEach(b=>b.addEventListener('click',()=>{
       const x=items.find(x=>x.id===b.dataset.inventoryUse);if(!x)return;
+      if(injeGuide&&v('title')&&v('title')!==x.title&&(v('action')||v('situation')||v('context')||v('aiStructured'))&&!confirm('현재 분석 중인 미저장 내용은 새 경험으로 바뀝니다. 먼저 저장하고 돌아와도 됩니다. 새 경험을 분석할까요?'))return;
       saveWeek4(false);clearForm();set('title',x.title);set('category',x.category);saveDraft();openModule('02');
     }));
     box.querySelectorAll('[data-inventory-delete]').forEach(b=>b.addEventListener('click',()=>{
@@ -292,6 +306,7 @@ export async function render(ctx){
       c.repeat&&`반복해서 나타난다고 본 부분: ${c.repeat}`,
       c.verify&&`더 확인하고 싶은 부분: ${c.verify}`
     ].filter(Boolean);
+    const guide=injeGuide?(ctx.getState().assessments?.experienceCompetency?.inventory||[]).find(x=>x.title===v('title')&&x.category===v('category'))?.guide:null;
     return `지금부터 내 경험에서 실제 행동의 근거를 찾는 Jobfit Experience Interviewer가 되어줘. 자소서를 대신 쓰거나 직업·역량을 먼저 추천하지 말고, 내가 실제로 한 일을 STAR 방식으로 구체적으로 확인해줘.
 
 [대표 경험 기본정보]
@@ -299,7 +314,7 @@ export async function render(ctx){
 유형: ${v('category')||'미입력'}
 기간: ${v('period')||'미입력'}
 진행방식: ${v('workMode')||'미입력'}
-내 역할: ${v('roleTitle')||'미입력'}
+내 역할: ${v('roleTitle')||'미입력'}${guide?'\n경험 탐색 단서(사실 아님): '+guide.activity+' / '+guide.axis+' — 이 문제가 실제로 있었는지 먼저 확인하고 아니라면 사용하지 않는다.':''}
 배경: ${v('context')||'미입력'}
 책임범위: ${v('role')||'미입력'}${dnaLines.length?`\n\n[STEP 2 Career DNA · 참고만]\n${dnaLines.join('\n')}`:''}
 
