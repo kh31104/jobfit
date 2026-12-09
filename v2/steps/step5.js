@@ -18,7 +18,9 @@ export async function render(ctx){
   </section>`;
   saveMeta(false);
   document.getElementById('refreshReport')?.addEventListener('click',()=>{saveMeta(true);ctx.toast('MY JOBFIT REPORT v1을 갱신했습니다.');ctx.navigate(5)});
-  const pdfExporter=import('./reportPdfMobile.js?v=2');
+  // Load only on an explicit PDF action; an abandoned eager import can reject during Safari reload.
+  let pdfExporter;
+  const getPdfExporter=()=>pdfExporter||(pdfExporter=import('./reportPdfMobile.js?v=2').catch(error=>{pdfExporter=null;throw error}));
   document.getElementById('printReport')?.addEventListener('click',async()=>{
     const button=document.getElementById('printReport'),status=document.getElementById('status');
     if(!button||button.disabled)return;
@@ -26,7 +28,7 @@ export async function render(ctx){
     button.disabled=true;button.textContent='PDF 생성 중…';
     if(status)status.textContent='보고서 내용은 그대로 두고 PDF를 생성하고 있습니다.';
     try{
-      const {saveReportPdf}=await pdfExporter;
+      const {saveReportPdf}=await getPdfExporter();
       await saveReportPdf(document.getElementById('jobfitReportPrint'));
       if(status)status.textContent='PDF 저장이 완료되었습니다. 모바일에서는 다운로드 목록 또는 파일 앱을 확인하세요.';
     }catch(error){
@@ -44,7 +46,7 @@ export async function render(ctx){
     if(popup){try{popup.document.title='MY JOBFIT REPORT';popup.document.body.textContent='PDF 생성 중…';}catch{}}
     button.disabled=true;
     try{
-      const {showReportPdf}=await pdfExporter;
+      const {showReportPdf}=await getPdfExporter();
       await showReportPdf(document.getElementById('jobfitReportPrint'),popup);
       if(status)status.textContent='PDF 화면이 열렸습니다. 브라우저 공유·파일 저장 기능을 선택하세요.';
     }catch(error){

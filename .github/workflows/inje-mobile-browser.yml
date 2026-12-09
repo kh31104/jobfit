@@ -41,6 +41,10 @@ jobs:
           JOBFIT_VERIFY_BASE: http://127.0.0.1:8765/
           JOBFIT_VERIFY_ATTEMPTS: '1'
         run: node v2/tests/inje-live-deployment.mjs
+      - name: Verify STEP 11 student flow, font rendering and actual PDF
+        env:
+          JOBFIT_TEST_URL: http://127.0.0.1:8765/
+        run: node v2/tests/inje-portfolio-student.mjs
       - name: Test student root URL on iPhone Safari WebKit and Android Chrome
         env:
           JOBFIT_TEST_URL: http://127.0.0.1:8765/
@@ -118,6 +122,10 @@ jobs:
         run: |
           npm install --no-save playwright@1.55.0
           npx playwright install --with-deps chromium webkit
+      - name: Verify deployed STEP 11 student flow, fonts and actual PDF
+        env:
+          JOBFIT_TEST_URL: https://kh31104.github.io/jobfit/
+        run: node v2/tests/inje-portfolio-student.mjs
       - name: Exercise deployed student root on mobile browser engines
         env:
           JOBFIT_TEST_URL: https://kh31104.github.io/jobfit/

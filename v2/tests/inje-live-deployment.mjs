@@ -13,7 +13,12 @@ const paths=[
   'v2/steps/step5.js',
   'v2/steps/step6IndustryCompany.js',
   'v2/steps/step7Tables.js',
-  'v2/steps/industryAiParser.js'
+  'v2/steps/industryAiParser.js',
+  'v2/steps/step13.js',
+  'v2/injePortfolio.js',
+  'v2/portfolioDesign.js',
+  'v2/portfolioPptx.js',
+  'v2/portfolioFonts.js'
 ];
 const repoRoot=new URL('../../',import.meta.url);
 const base=(process.env.JOBFIT_VERIFY_BASE||'https://kh31104.github.io/jobfit/').replace(/\/+$/,'')+'/';
