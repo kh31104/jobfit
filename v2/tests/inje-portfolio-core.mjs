@@ -29,4 +29,7 @@ assert.equal(fontCss([{weight:400,url:'javascript:alert(1)'}]),'');
 const record=studentKRecord(state),rows=kcaasRows([record]);assert.equal(rows[0].변화_전체,1);assert.equal(rows[0].PRE_Q12,3);assert.equal(rows[0].POST_Q12,4);assert.equal(kScores({wordingVersion:K_VERSION,items:Array(12).fill(6)}),null);
 assert.equal(kcaasRows([{...record,pre_measurements:null}])[0].변화_전체,null);
 if(process.env.JOBFIT_SIM_DIR){const dir=process.env.JOBFIT_SIM_DIR;await writeFile(dir+'/JOBFIT_INJE_디자인개선_포트폴리오.html',portfolioHtml(d));await writeFile(dir+'/scene.json',JSON.stringify(scenes));await writeFile(dir+'/JOBFIT_INJE_디자인개선_포트폴리오.pptx',Buffer.from(await portfolioPptx(d).arrayBuffer()));await writeFile(dir+'/JOBFIT_INJE_가상학생_PRE_POST.xlsx',Buffer.from(await xlsx(rows).arrayBuffer()));}
+assert.equal(jobRequirements({artifacts:{jobExplorer:{candidates:[{id:'j1',title:'품질관리'}],targetCombos:[{id:'t1',jobId:'j1',priority:1}]},jobDeepDive:{targetAnalyses:{t1:{jobTable:{tasks:'시료 검사'}}}}}},'품질관리'),'시료 검사');
+assert.match(portfolioHtml(d,[],{printControls:true}),/id="jfPrintAgain"/);
+assert.doesNotMatch(portfolioHtml(d),/id="jfPrintAgain"/);
 console.log('PASS INJE portfolio structure, practice labels, source filtering, K-CAAS valid pair and missing PRE');
