@@ -78,7 +78,7 @@ export function portfolioScene(d,s,i){
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const SLIDE_CSS=`.jfSlideList{display:grid;gap:16px}.jfSlide{width:100%;aspect-ratio:16/9;position:relative;container-type:inline-size;overflow:hidden;box-sizing:border-box;background:white;box-shadow:0 8px 24px #10203020;border:1px solid #d6dce3;border-radius:5px}.jfSlide .jfShape{position:absolute;box-sizing:border-box}.jfSlide .jfText{font-size:calc(var(--sz)*1cqw/12.8);line-height:1.22;white-space:pre;letter-spacing:0;overflow:visible}.jfSlide[style]{font-family:var(--jf-font), 'Noto Sans CJK KR','Malgun Gothic',sans-serif}.jfSlide .jfText{font-family:inherit}.jfSlideList .jfSlide{margin:0}@media print{@page{size:13.333in 7.5in;margin:0}.jfSlideList{display:block}.jfSlide{width:13.333in;height:7.5in;border:0;border-radius:0;box-shadow:none;break-after:page;print-color-adjust:exact;-webkit-print-color-adjust:exact}.jfSlide:last-child{break-after:auto}}`;
 export function fontCss(fontFiles=[]){
- return fontFiles.filter(f=>[400,700].includes(f.weight)&&/^data:(?:font\/[\w.+-]+|application\/[\w.+-]+);base64,[A-Za-z0-9+/=]+$/.test(f.url)).map(f=>`@font-face{font-family:JOBFIT-Uploaded;src:url("${f.url}");font-weight:${f.weight};font-display:swap;}`).join('');
+ return fontFiles.filter(f=>[400,700].includes(f.weight)&&/^data:(?:font\/[\w.+-]+|application\/[\w.+-]+);base64,[A-Za-z0-9+/=]+$/.test(f.url)).map(f=>`@font-face{font-family:JOBFIT-Uploaded;src:url("${f.url}");font-weight:${f.weight};font-display:block;}`).join('');
 }
 export function renderPortfolioSlides(d,fontFiles=[]){
  if(!d.plan?.slides?.length)return '';

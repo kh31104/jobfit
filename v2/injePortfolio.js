@@ -1,5 +1,6 @@
-import {downloadPortfolioPptx} from './portfolioPptx.js';
-import {THEMES,FONTS,HEADINGS,ICONS,designSettings,SLIDE_CSS,fontCss,renderPortfolioSlides,portfolioHtml,downloadHtml} from './portfolioDesign.js';
+import {downloadPortfolioPptx,downloadFixedPortfolioPptx} from './portfolioPptx.js?v=3';
+import {FONT_SOURCES,loadPortfolioFonts} from './portfolioFonts.js?v=1';
+import {THEMES,FONTS,HEADINGS,ICONS,designSettings,SLIDE_CSS,fontCss,renderPortfolioSlides,portfolioHtml,downloadHtml} from './portfolioDesign.js?v=3';
 // INJE-only visual portfolio. Legacy jobPortfolio and all source records remain untouched.
 export const isInje=s=>['INJE2026','INJE-2026-2'].includes(String(s?.profile?.courseCode||'').toUpperCase());
 const clip=(s,n=350)=>String(s??'').trim().slice(0,n);
@@ -58,7 +59,7 @@ export function mountVisualPortfolio(host,ctx,jobs){
   const analyses=Object.values(s.artifacts?.jobDeepDive?.targetAnalyses||{}),initialJob=jobs?.[0]?.title||'',match=analyses.find(a=>a.jobTitle===initialJob),requirements=[match?.jobTable?.tasks,match?.jobTable?.competencies,match?.jobTable?.customerKpi].filter(Boolean).join('\n');
   let d={job:initialJob,requirements,experiences:[],theme:'executive',color:'#1559A6',secondary:'#C39958',font:'Noto Sans KR',headingStyle:'line',iconStyle:'number',plan:null,confirmed:false,practice:false,...structuredClone(saved)};
   const initial=designSettings(d);Object.assign(d,{theme:initial.theme,color:initial.primary,secondary:initial.secondary,font:initial.font,headingStyle:initial.heading,iconStyle:initial.icon});
-  let fontFiles=[];
+  let fontFiles=[],fontRequest=0,fontLoading=Promise.resolve(),fontReady=false;
   const esc=v=>ctx.escapeHtml(String(v??'')),el=id=>host.querySelector('#'+id);
   const save=()=>ctx.saveState({artifacts:{injeVisualPortfolio:d}});
   host.innerHTML=`<style id="vpSlideStyles">${SLIDE_CSS}.vpDesignGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.vpTheme{border:1px solid #cbd5e1;background:#fff;color:#172335;border-radius:10px;padding:12px;text-align:left;cursor:pointer}.vpTheme[aria-pressed="true"]{outline:2px solid #315df4;outline-offset:2px}.vpSwatch{display:inline-block;width:22px;height:14px;border-radius:3px;margin-right:4px}.vpDesignControls{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:14px 0}.vpDesignControls label{display:flex;flex-direction:column;gap:5px}.vpDesignControls select{max-width:100%}</style><style id="vpFontStyles"></style>
@@ -70,10 +71,10 @@ export function mountVisualPortfolio(host,ctx,jobs){
   <div class="summaryBox"><h3>02 · AI 포트폴리오 기획</h3><p class="help">ChatGPT 또는 Claude에 프롬프트를 붙여넣고 답변 JSON을 아래에 붙여넣으세요. 개인식별정보는 제외하세요.</p>
   <button class="btn primary" id="vpPlanCopy">기획 프롬프트 복사</button><textarea id="vpRaw" rows="5" placeholder="AI 기획 답변 붙여넣기"></textarea><button class="btn primary" id="vpApply">기획 반영</button><div id="vpChecks"></div></div>
   <div class="summaryBox"><h3>03 · 디자인</h3><p class="help">직무에 어울리는 콘셉트를 선택하면 표지, 제목, 배경, 도식과 색상이 바뀝니다. 아래 색·글꼴은 직접 변경할 수 있습니다.</p><div class="vpDesignGrid">${Object.entries(THEMES).map(([k,t])=>`<button type="button" class="vpTheme" data-vp-theme="${k}" aria-pressed="${d.theme===k}"><span class="vpSwatch" style="background:${t.primary}"></span><span class="vpSwatch" style="background:${t.secondary}"></span><br>${esc(t.label)}</button>`).join('')}</div>
-  <div class="vpDesignControls"><label>주색 <input type="color" id="vpColor" value="${esc(d.color)}"></label><label>보조색 <input type="color" id="vpSecondary" value="${esc(d.secondary)}"></label><label>글꼴 <select id="vpFont" class="input">${FONTS.map(f=>`<option ${d.font===f?'selected':''}>${f}</option>`).join('')}</select></label><label>제목 스타일 <select id="vpHeading" class="input">${Object.entries(HEADINGS).map(([k,l])=>`<option value="${k}" ${d.headingStyle===k?'selected':''}>${l}</option>`).join('')}</select></label><label>마커 <select id="vpIcon" class="input">${Object.entries(ICONS).map(([k,l])=>`<option value="${k}" ${d.iconStyle===k?'selected':''}>${l}</option>`).join('')}</select></label></div>
-  <details><summary>글꼴 파일 직접 적용 (선택)</summary><p class="help">사용 권한이 있는 Regular/Bold TTF·OTF·WOFF 파일을 선택하면 미리보기와 HTML에 직접 적용합니다. 글꼴 파일은 현재 페이지에서만 보관하며, PPTX는 선택한 글꼴을 PC에 설치해야 동일하게 보입니다.</p><label>Regular <input id="vpFontRegular" type="file" accept=".ttf,.otf,.woff,.woff2"></label><label>Bold <input id="vpFontBold" type="file" accept=".ttf,.otf,.woff,.woff2"></label><p id="vpFontStatus" class="help">첨부하지 않으면 설치된 글꼴 또는 대체 글꼴을 사용합니다.</p><a href="https://fonts.google.com/noto/specimen/Noto+Sans+KR" rel="noopener" target="_blank">Noto Sans KR 글꼴 받기</a></details>
+  <div class="vpDesignControls"><label>주색 <input type="color" id="vpColor" value="${esc(d.color)}"></label><label>보조색 <input type="color" id="vpSecondary" value="${esc(d.secondary)}"></label><label>글꼴 <select id="vpFont" class="input">${FONTS.map(f=>`<option value="${esc(f)}" ${d.font===f?'selected':''}>${esc(f)}${FONT_SOURCES[f]?' · 자동 적용':' · 직접 첨부'}</option>`).join('')}</select></label><label>제목 스타일 <select id="vpHeading" class="input">${Object.entries(HEADINGS).map(([k,l])=>`<option value="${k}" ${d.headingStyle===k?'selected':''}>${l}</option>`).join('')}</select></label><label>마커 <select id="vpIcon" class="input">${Object.entries(ICONS).map(([k,l])=>`<option value="${k}" ${d.iconStyle===k?'selected':''}>${l}</option>`).join('')}</select></label></div>
+  <p id="vpFontStatus" class="help" role="status">글꼴을 불러오는 중입니다.</p><details><summary>글꼴 파일 직접 적용 (선택)</summary><p class="help">사용 권한이 있는 Regular/Bold TTF·OTF·WOFF 파일을 선택하면 미리보기와 HTML에 직접 적용합니다. 기본 글꼴은 자동으로 불러옵니다. 직접 첨부한 파일은 현재 페이지에만 유지됩니다. HTML·PDF와 글꼴 고정 PPTX는 실제 글꼴을 유지하며, 편집용 PPTX는 PC에 글꼴을 설치해야 합니다.</p><label>Regular <input id="vpFontRegular" type="file" accept=".ttf,.otf,.woff,.woff2"></label><label>Bold <input id="vpFontBold" type="file" accept=".ttf,.otf,.woff,.woff2"></label><a href="https://fonts.google.com/noto/specimen/Noto+Sans+KR" rel="noopener" target="_blank">Noto Sans KR 글꼴 받기</a></details>
   <div class="actions"><button class="btn primary" id="vpPpt">고급 HTML 디자인 프롬프트 복사</button><button class="btn secondary" id="vpVisual">키비주얼 이미지 프롬프트 복사</button><button class="btn outline" id="vpRevise">슬라이드 수정 프롬프트 복사</button></div><p class="help">기본 미리보기와 PPTX도 선택한 디자인을 반영합니다. 더 세밀한 개별 장 디자인은 Claude 또는 HTML 제작이 가능한 AI에 기획과 글꼴 파일을 전달하세요.</p></div>
-  <div class="summaryBox"><h3>04 · 확인 및 저장</h3><div id="vpPreview" class="jfSlideList"></div><label class="checkRow"><input type="checkbox" id="vpConfirm" ${d.confirmed?'checked':''}>실제 행동·수치·역할·이미지 출처를 원경험과 대조했습니다.</label><div class="actions"><button class="btn primary" id="vpPdf">미리보기 / PDF 저장</button><button class="btn secondary" id="vpNativePpt">PPTX 저장</button><button class="btn secondary" id="vpHtml">HTML 저장</button><button class="btn secondary" id="vpSave">저장</button></div><p id="vpStatus" role="status" class="status"></p></div>`;
+  <div class="summaryBox"><h3>04 · 확인 및 저장</h3><div id="vpPreview" class="jfSlideList"></div><label class="checkRow"><input type="checkbox" id="vpConfirm" ${d.confirmed?'checked':''}>실제 행동·수치·역할·이미지 출처를 원경험과 대조했습니다.</label><div class="actions"><button class="btn primary" id="vpPdf">미리보기 / PDF 저장</button><button class="btn secondary" id="vpNativePpt">편집용 PPTX 저장</button><button class="btn secondary" id="vpFixedPpt">글꼴 고정 PPTX 저장</button><button class="btn secondary" id="vpHtml">HTML 저장</button><button class="btn secondary" id="vpSave">저장</button></div><p class="help">글꼴 고정 PPTX는 슬라이드를 고해상도 이미지로 저장하므로 글자 편집은 불가능합니다. 편집용은 글자와 도형 수정이 가능합니다.</p><p id="vpStatus" role="status" class="status"></p></div>`;
   const status=t=>{el('vpStatus').textContent=t;ctx.toast(t)};
   const invalidate=()=>{d.confirmed=false;el('vpConfirm').checked=false;d.plan=null;renderSlides();save()};
   function readSettings(){d.job=el('vpJob').value.trim();d.requirements=el('vpReq').value.trim();d.practice=el('vpPractice').checked;d.color=el('vpColor').value;d.secondary=el('vpSecondary').value;d.font=el('vpFont').value;d.headingStyle=el('vpHeading').value;d.iconStyle=el('vpIcon').value}
@@ -83,18 +84,29 @@ export function mountVisualPortfolio(host,ctx,jobs){
   function renderSlides(){el('vpChecks').textContent=d.plan?.checks?.length?'확인 필요: '+d.plan.checks.join(' · '):'';el('vpPreview').innerHTML=renderPortfolioSlides(d,fontFiles)||'<p class="help">기획을 반영하면 슬라이드가 표시됩니다.</p>'}
   function refreshDesign(){readSettings();renderSlides();save()}
   host.querySelectorAll('[data-vp-theme]').forEach(b=>b.onclick=()=>{d.theme=b.dataset.vpTheme;el('vpColor').value=THEMES[d.theme].primary;el('vpSecondary').value=THEMES[d.theme].secondary;el('vpHeading').value=THEMES[d.theme].heading;el('vpIcon').value=THEMES[d.theme].icon;host.querySelectorAll('[data-vp-theme]').forEach(t=>t.setAttribute('aria-pressed',String(t===b)));refreshDesign()});
-  const applyFontFile=async(input,weight)=>{try{const file=input.files?.[0];if(!file){fontFiles=fontFiles.filter(f=>f.weight!==weight)}else{
+  function installFonts(files){fontFiles=files;el('vpFontStyles').textContent=fontCss(files);renderSlides()}
+  function changeFont(){
+   const request=++fontRequest,name=d.font;fontReady=false;installFonts([]);
+   el('vpFontStatus').textContent=FONT_SOURCES[name]?'선택 글꼴을 불러오는 중…':'시스템 글꼴: 실제 적용을 원하면 글꼴 파일을 첨부하세요.';
+   fontLoading=(async()=>{try{
+    const files=await loadPortfolioFonts(name);if(request!==fontRequest)return;
+    installFonts(files);
+    if(files.length){const loaded=await Promise.all([400,700].map(w=>document.fonts.load(w+' 24px JOBFIT-Uploaded','한글 Portfolio 123')));if(loaded.some(x=>!x.length))throw Error('글꼴 등록 실패');if(request!==fontRequest)return;fontReady=true;el('vpFontStatus').textContent='실제 글꼴 적용 완료 · HTML/PDF에 포함됩니다.'}
+   }catch(e){if(request===fontRequest){installFonts([]);el('vpFontStatus').textContent='글꼴 다운로드 실패 · 파일을 직접 첨부하거나 다른 글꼴을 선택하세요.'}}})();
+  }
+  async function requireFonts(){await fontLoading;if(!fontReady)throw Error('선택한 글꼴을 불러오지 못했습니다. 다른 글꼴을 선택하거나 Regular/Bold 파일을 첨부하세요.')}
+  const applyFontFile=async(input,weight)=>{const request=++fontRequest;try{fontLoading=Promise.resolve();fontReady=false;const file=input.files?.[0];if(!file){fontFiles=fontFiles.filter(f=>f.weight!==weight)}else{
     if(file.size>12*1024*1024)throw Error('글꼴은 각 12MB 이하만 가능합니다.');
     const ext=file.name.split('.').pop().toLowerCase(),types={ttf:'font/ttf',otf:'font/otf',woff:'font/woff',woff2:'font/woff2'};
     if(!types[ext])throw Error('지원하지 않는 글꼴 형식입니다.');
     const buffer=await file.arrayBuffer(),face=new FontFace('JOBFIT-Test',buffer,{weight:String(weight)});await face.load();
     const url=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve('data:'+types[ext]+';base64,'+String(r.result).split(',')[1]);r.onerror=reject;r.readAsDataURL(file)});
-    fontFiles=fontFiles.filter(f=>f.weight!==weight);fontFiles.push({weight,url});
-   }el('vpFontStyles').textContent=fontCss(fontFiles);el('vpFontStatus').textContent=fontFiles.length+'개 글꼴 파일 적용됨 · HTML에 포함됩니다.';renderSlides();}catch(e){input.value='';el('vpFontStatus').textContent='글꼴 적용 실패: '+e.message}};
+    if(request!==fontRequest)return; fontFiles=fontFiles.filter(f=>f.weight!==weight);fontFiles.push({weight,url});
+   }installFonts(fontFiles);await Promise.all(fontFiles.map(f=>document.fonts.load(f.weight+' 24px JOBFIT-Uploaded','한글 Portfolio 123')));if(request!==fontRequest)return;fontReady=fontFiles.some(f=>f.weight===400)&&fontFiles.some(f=>f.weight===700);el('vpFontStatus').textContent=fontFiles.length+'개 글꼴 파일 적용됨 · HTML에 포함됩니다.';}catch(e){input.value='';el('vpFontStatus').textContent='글꼴 적용 실패: '+e.message}};
   el('vpFontRegular').onchange=()=>applyFontFile(el('vpFontRegular'),400);el('vpFontBold').onchange=()=>applyFontFile(el('vpFontBold'),700);
   const valid=()=>{readSettings();if(!d.job||!d.experiences.length||d.experiences.length>5||d.experiences.some(x=>!clip(x.title)||!clip(x.action)))throw Error('지원직무와 경험 1~5개의 경험명·내 행동을 입력하세요.');};
   const copy=async t=>{try{await navigator.clipboard.writeText(t);status('복사했습니다.')}catch{el('vpRaw').value=t;status('자동 복사 실패: 표시된 텍스트를 직접 복사하세요.')}};
-  for(const id of ['vpJob','vpReq','vpPractice'])el(id).onchange=()=>{readSettings();invalidate()};for(const id of ['vpColor','vpSecondary','vpHeading','vpIcon'])el(id).onchange=refreshDesign;el('vpFont').onchange=()=>{fontFiles=[];el('vpFontRegular').value='';el('vpFontBold').value='';el('vpFontStyles').textContent='';el('vpFontStatus').textContent='선택 글꼴은 설치된 글꼴 또는 대체 글꼴로 표시됩니다.';refreshDesign()};
+  for(const id of ['vpJob','vpReq','vpPractice'])el(id).onchange=()=>{readSettings();invalidate()};for(const id of ['vpColor','vpSecondary','vpHeading','vpIcon'])el(id).onchange=refreshDesign;el('vpFont').onchange=()=>{el('vpFontRegular').value='';el('vpFontBold').value='';refreshDesign();changeFont()};
   host.querySelectorAll('[data-vp-candidate]').forEach(c=>c.onchange=()=>{const x=candidates[+c.dataset.vpCandidate];if(c.checked){if(d.experiences.length>=5){c.checked=false;return status('최대 5개 선택하세요.')}d.experiences.push({...x})}else d.experiences=d.experiences.filter(e=>e.id!==x.id);renderExperiences();invalidate()});
   el('vpAdd').onclick=()=>{if(d.experiences.length>=5)return status('최대 5개 선택하세요.');d.experiences.push({id:'manual-'+Date.now(),title:'',action:'',verified:false});renderExperiences();invalidate()};
   el('vpPlanCopy').onclick=()=>{try{valid();save();copy(planningPrompt(d))}catch(e){status(e.message)}};
@@ -106,8 +118,9 @@ export function mountVisualPortfolio(host,ctx,jobs){
   el('vpConfirm').onchange=()=>{d.confirmed=el('vpConfirm').checked;save()};
   el('vpSave').onclick=()=>{readSettings();save();status('현재 포트폴리오를 저장했습니다.')};
   el('vpNativePpt').onclick=()=>{try{requirePlan();if(!d.confirmed)throw Error('원경험과 대조한 뒤 최종 확인을 체크하세요.');downloadPortfolioPptx(d);status('PPTX 다운로드를 시작했습니다.')}catch(e){status(e.message)}};
-  el('vpHtml').onclick=()=>{try{requirePlan();if(!d.confirmed)throw Error('원경험과 대조한 뒤 최종 확인을 체크하세요.');downloadHtml(d,fontFiles);status('디자인 HTML 다운로드를 시작했습니다.')}catch(e){status(e.message)}};
-  el('vpPdf').onclick=()=>{try{requirePlan();if(!d.confirmed)throw Error('원경험과 대조한 뒤 최종 확인을 체크하세요.');const w=window.open('','_blank');if(!w)throw Error('팝업을 허용한 뒤 다시 시도하세요.');w.document.write(portfolioHtml(d,fontFiles));w.document.close();w.focus();const print=()=>w.print();if(w.document.fonts?.ready)w.document.fonts.ready.then(print,print);else print()}catch(e){status(e.message)}};
+  el('vpFixedPpt').onclick=async()=>{try{requirePlan();if(!d.confirmed)throw Error('원경험과 대조한 뒤 최종 확인을 체크하세요.');await requireFonts();await downloadFixedPortfolioPptx(d,fontFiles.length?'JOBFIT-Uploaded':d.font);status('글꼴 고정 PPTX 다운로드를 시작했습니다.')}catch(e){status(e.message)}};
+  el('vpHtml').onclick=async()=>{try{requirePlan();if(!d.confirmed)throw Error('원경험과 대조한 뒤 최종 확인을 체크하세요.');await requireFonts();downloadHtml(d,fontFiles);status('디자인 HTML 다운로드를 시작했습니다.')}catch(e){status(e.message)}};
+  el('vpPdf').onclick=async()=>{let w;try{requirePlan();if(!d.confirmed)throw Error('원경험과 대조한 뒤 최종 확인을 체크하세요.');w=window.open('','_blank');if(!w)throw Error('팝업을 허용한 뒤 다시 시도하세요.');await requireFonts();w.document.write(portfolioHtml(d,fontFiles));w.document.close();w.focus();const print=()=>w.print();if(w.document.fonts?.ready)w.document.fonts.ready.then(print,print);else print()}catch(e){w?.close();status(e.message)}};
   if(d.plan)el('vpRaw').value=JSON.stringify(d.plan,null,2);
-  renderExperiences();renderSlides();
+  renderExperiences();renderSlides();changeFont();
 }

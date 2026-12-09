@@ -1,6 +1,6 @@
 import {readValue,readField,READABLE_STYLES} from './readableResults.js';
 import {prepareResearchMeasures,renderMeasurePanel,bindMeasurePanel,renderInjeKcaas,bindInjeKcaas} from '../researchMeasures.js?v=3';
-import {mountVisualPortfolio,isInje} from '../injePortfolio.js?v=2';
+import {mountVisualPortfolio,isInje} from '../injePortfolio.js?v=3';
 import {activeTargetJobs} from '../quickStart.js?v=1';
 
 export async function render(ctx){
