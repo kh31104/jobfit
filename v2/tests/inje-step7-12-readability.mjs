@@ -82,6 +82,7 @@ for(const width of [1280,390]){
         await page.locator('#khWritingInspector > summary').click();
         await page.locator('#khLegacyEvidence > summary').click();
       }
+      if(screen.step===11)await page.locator('#injeLegacyTab').click();
       await page.waitForSelector(screen.selector,{timeout:15000});
       for(const [selector,n] of screen.checks){
         const count=await page.locator(selector).count();

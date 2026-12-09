@@ -1,9 +1,10 @@
 import {readValue,readField,READABLE_STYLES} from './readableResults.js';
-import {prepareResearchMeasures,renderMeasurePanel,bindMeasurePanel} from '../researchMeasures.js?v=2';
+import {prepareResearchMeasures,renderMeasurePanel,bindMeasurePanel,renderInjeKcaas,bindInjeKcaas} from '../researchMeasures.js?v=3';
+import {mountVisualPortfolio,isInje} from '../injePortfolio.js?v=4';
 import {activeTargetJobs} from '../quickStart.js?v=1';
 
 export async function render(ctx){
-  const displayStep=ctx.displayStep??13;
+  const displayStep=ctx.displayStep??13, inje=displayStep===11&&isInje(ctx.getState());
   if(ctx.courseConfig.researchMeasures)await prepareResearchMeasures(ctx);
   const s=ctx.getState(),jd=s.artifacts?.jdAnalyzer||{postings:[],selectedId:''},posting=jd.postings?.find(x=>x.id===jd.selectedId)||jd.postings?.[0];
   const saved=s.artifacts?.jobPortfolio||{positioning:'',gap:'',plan30:'',plan90:'',finalChecks:{gate:false,jd:false,facts:false,consistency:false,ready:false}};
@@ -11,10 +12,11 @@ export async function render(ctx){
   const root=document.getElementById('stepRoot');
 
   root.innerHTML=`<section class="card portfolioStage jobfitReadable">${READABLE_STYLES}
-    <div class="sectionHead"><div><div class="kicker">STEP ${displayStep}</div><h2>AI Job Portfolio</h2><p>한 학기 동안 검증한 Career Evidence를 실제 지원 가능한 Job Application Package로 조립합니다.</p></div><span class="badge">14주차 · Workshop</span></div>
-    <div class="progress"><span style="width:100%"></span></div>
-    <div class="callout good"><b>14주차의 역할</b><br>새로운 내용을 만들어 채우는 시간이 아닙니다. Jobfit에 누적된 결과 중 <b>검증된 자료를 선택·편집·최종확인</b>합니다.</div>
+    <div class="sectionHead"><div><div class="kicker">STEP ${displayStep}</div><h2>AI Job Portfolio</h2><p>${inje?'앞 단계에서 검증한 경험으로 지원용 포트폴리오를 만드세요.':'한 학기 동안 검증한 Career Evidence를 실제 지원 가능한 Job Application Package로 조립합니다.'}</p></div><span class="badge">14주차 · Workshop</span></div>
+    ${inje?'':'<div class="progress"><span style="width:100%"></span></div>'}
+    ${inje?'':'<div class="callout good"><b>14주차의 역할</b><br>새로운 내용을 만들어 채우는 시간이 아닙니다. Jobfit에 누적된 결과 중 <b>검증된 자료를 선택·편집·최종확인</b>합니다.</div>'}
 
+    ${inje?`<div class="actions" role="group" aria-label="STEP 11 모드"><button class="btn primary" id="injePortfolioTab">취업 포트폴리오</button><button class="btn secondary" id="injePostTab">학기 말 검사</button><button class="btn outline" id="injeLegacyTab">기존 종합보고서</button></div><div id="injePortfolioHost"></div><div id="injePostHost" hidden>${ctx.courseConfig.researchMeasures?renderInjeKcaas(ctx):'<p>현재 검사가 비활성화되어 있습니다.</p>'}</div><div id="injeLegacyHost" hidden>`:''}
     <div class="block"><h3>1. Portfolio Readiness</h3><div id="portfolioReadiness">${readinessHtml(s,ctx)}</div></div>
 
     <div class="hr"></div><div class="block"><h3>2. 최종 Positioning & GAP</h3>
@@ -32,8 +34,9 @@ export async function render(ctx){
       <div id="portfolioGuard" style="margin-top:12px">${portfolioGuardHtml(s,ctx)}</div><div class="actions"><button class="btn primary" id="savePortfolio">최종 Job Portfolio 저장</button></div><div class="status" id="status"></div>
     </div>
 
-    ${ctx.courseConfig.researchMeasures?renderMeasurePanel(ctx,'post'):''}
+    ${ctx.courseConfig.researchMeasures&&!inje?renderMeasurePanel(ctx,'post'):''}
     <div class="hr"></div><div class="block"><h3>4. Portfolio Preview</h3><p class="help">Resume·Cover Letter·Interview는 Final Ready 상태를 우선 반영합니다. Draft는 최종 지원자료에 자동 포함하지 않습니다.</p><div id="portfolioPrint" class="portfolioPaper jfPortfolioPaper"></div></div>
+${inje?'</div>':''}
 <style>
 .portfolioStage .jfPortfolioPaper,.portfolioStage .portfolioDoc{max-width:100%;min-width:0;overflow-wrap:anywhere;word-break:keep-all}
 .portfolioStage .portfolioDoc .portfolioSection{min-width:0;page-break-inside:auto}
@@ -52,7 +55,10 @@ export async function render(ctx){
   document.getElementById('copyPortfolio').addEventListener('click',()=>copy(portfolioText(ctx.getState(),data),ctx));
   document.getElementById('printPortfolio').addEventListener('click',()=>{save(false);renderAll();window.print();});
   document.getElementById('savePortfolio').addEventListener('click',()=>save(true));
-  if(ctx.courseConfig.researchMeasures)bindMeasurePanel(ctx,'post');
+  if(inje){mountVisualPortfolio(document.getElementById('injePortfolioHost'),ctx,activeTargetJobs(ctx.getState()));if(ctx.courseConfig.researchMeasures)bindInjeKcaas(ctx);
+    const tabs=[['injePortfolioTab','injePortfolioHost'],['injePostTab','injePostHost'],['injeLegacyTab','injeLegacyHost']];
+    for(const [button,host] of tabs)document.getElementById(button).onclick=()=>{for(const [b,h] of tabs){document.getElementById(h).hidden=h!==host;document.getElementById(b).setAttribute('aria-pressed',String(h===host));}};
+  }else if(ctx.courseConfig.researchMeasures)bindMeasurePanel(ctx,'post');
 
   function save(show){data.positioning=v('positioning');data.gap=v('gap');data.plan30=v('plan30');data.plan90=v('plan90');data.finalChecks={gate:document.getElementById('checkGate').checked,jd:document.getElementById('checkJd').checked,facts:document.getElementById('checkFacts').checked,consistency:document.getElementById('checkConsistency').checked,ready:document.getElementById('checkReady').checked};const systemReady=portfolioSystemReady(ctx.getState());data.status=systemReady&&Object.values(data.finalChecks).every(Boolean)?'final-ready':'draft';data.completedAt=data.status==='final-ready'?new Date().toISOString():data.completedAt||'';ctx.saveState({artifacts:{jobPortfolio:data}});if(show){document.getElementById('status').textContent=data.status==='final-ready'?'최종 Job Portfolio가 Final Ready로 저장되었습니다.':'Portfolio Draft를 저장했습니다. 위 경고와 검증항목을 확인하세요.';ctx.toast(data.status==='final-ready'?'Job Portfolio Final Ready':'Portfolio Draft 저장');}renderAll();}
   function renderAll(){const r=document.getElementById('portfolioReadiness'),g=document.getElementById('portfolioGuard');if(r)r.innerHTML=readinessHtml(ctx.getState(),ctx);if(g)g.innerHTML=portfolioGuardHtml(ctx.getState(),ctx);renderPreview()}

@@ -1,3 +1,4 @@
+import {validKcaas,kScores,kcaasRows,studentKRecord,downloadXlsx} from './kcaasExport.js';
 const WORK24_URL='https://www.work24.go.kr/wk/r/c/1000/jobPsyExamList.do';
 const WORK24_LABELS=['계획성','독립성','자기이해','진로활동경험','자기이해노력','진로수업경험','사회적 지지자원','진로의사결정','적극적 직업탐색','예비적 직업탐색','공식적 직업탐색','비공식적 직업탐색','취업준비노력','취업준비강도'];
 const MEASURE_SESSION_KEY='jobfit:research-measures:loaded:v2';
@@ -160,3 +161,23 @@ function vals(nodes){return nodes.map(x=>{const v=x.value;if(v==='')return null;
 function avg(arr){const v=arr.filter(x=>x!==null&&Number.isFinite(x));return v.length===arr.length&&v.length?v.reduce((a,b)=>a+b,0)/v.length:null}
 function set(id,n){const el=document.getElementById(id);if(el)el.value=n===null?'':n.toFixed(2)}
 function complete(arr,n){return Array.isArray(arr)&&arr.length===n&&arr.every(x=>x!==null&&x!==''&&Number.isFinite(Number(x)))}
+
+// Separate INJE STEP 11 panel; preserves all PRE and non-K-CAAS data.
+export function renderInjeKcaas(ctx){
+  const saved=ctx.getState().research?.measurements?.post?.kcaas,scale=measureBundle?.kcaas;
+  return `<div class="summaryBox"><h3>K-CAAS-SF · 학기 말 진로적응성 12문항</h3><p>PRE는 기존 기록만 확인합니다. 지금 다시 작성하지 않습니다. 동일한 익명코드의 POST와 비교합니다.</p><div id="kcaasComparison"></div>
+  ${hasVerifiedBundle()?`<p>${ctx.escapeHtml(scale.response.minLabel)} (1) ~ ${ctx.escapeHtml(scale.response.maxLabel)} (5)</p><div class="measureItems">${itemStatementInputs(ctx,'post','kcaas',scale,lockedSavedItems(saved,scale))}</div><button class="btn primary" id="injeKcaasSave">POST 12문항 저장</button>`:renderLoadError()}
+  <div class="actions"><button class="btn secondary" id="injeKcaasXlsx">내 PRE·POST 엑셀 저장</button></div><div id="injeKcaasConsent"></div><p class="status" id="injeKcaasStatus" role="status"></p></div>`;
+}
+export function bindInjeKcaas(ctx){
+  const el=id=>document.getElementById(id),status=t=>{el('injeKcaasStatus').textContent=t;ctx.toast(t)};
+  function update(){
+    const r=studentKRecord(ctx.getState(),ctx.courseConfig.course),p=r.pre_measurements,q=r.post_measurements,a=kScores(p?.kcaas),b=kScores(q?.kcaas),fmt=n=>n===null||n===undefined?'—':n.toFixed(2);
+    el('kcaasComparison').innerHTML=`<div class="callout ${a?'good':'warn'}">PRE: ${a?'기존 12문항 확보':'미확보 또는 문항·버전 불일치. 기존 브라우저·백업을 확인하세요.'} · POST: ${b?'저장 완료':'미완료'}</div><div style="overflow-x:auto"><table><thead><tr><th>측정 영역</th><th>PRE</th><th>POST</th><th>변화</th></tr></thead><tbody>${[['concern','관심'],['control','통제'],['curiosity','호기심'],['confidence','자신감'],['total','전체']].map(([k,l])=>`<tr><td>${l}</td><td>${fmt(a?.[k])}</td><td>${fmt(b?.[k])}</td><td>${fmt(a&&b?b[k]-a[k]:null)}</td></tr>`).join('')}</tbody></table></div>`;
+    const st=ctx.researchSyncStatus(),code=r.participant_code;
+    el('injeKcaasConsent').innerHTML=st.enabled?`<a href="${ctx.escapeHtml(st.consentDocumentUrl)}" target="_blank" rel="noopener">승인된 연구 안내문</a><label class="checkRow"><input type="checkbox" id="injeKcaasAgree">연구 안내를 읽고 익명 진로적응성 자료 제공에 자발적으로 동의합니다. 미동의에 따른 불이익은 없습니다.</label><button class="btn primary" id="injeKcaasSubmit" ${!b||!code?'disabled':''}>교수자 페이지에 검사 제출</button>`:'<p class="help">연구자료 중앙 전송은 승인된 연구동의 절차가 활성화되면 이용할 수 있습니다. 현재는 개인 저장만 가능합니다.</p>';
+    el('injeKcaasSubmit')?.addEventListener('click',async()=>{if(!el('injeKcaasAgree')?.checked)return status('동의한 경우에만 제출할 수 있습니다.');const button=el('injeKcaasSubmit');button.disabled=true;try{await ctx.syncResearchData({kcaasOnly:true});status('교수자 페이지로 전송했습니다.')}catch(e){status(e.message)}finally{button.disabled=false}});
+  }
+  el('injeKcaasSave')?.addEventListener('click',()=>{const items=vals([...document.querySelectorAll('[data-measure="post-kcaas"]')]);if(items.length!==12||items.some(x=>!Number.isInteger(x)||x<1||x>5))return status('12문항 모두 1~5의 정수로 응답하세요.');const s=ctx.getState(),m=s.research?.measurements||{},old=m.post||{},now=new Date().toISOString();ctx.saveState({research:{measurements:{post:{...old,capturedAt:now,kcaas:{...kcaasBlock(items),capturedAt:now}}}}});update();status('POST 진로적응성 검사 저장 완료')});
+  el('injeKcaasXlsx').onclick=()=>{const r=studentKRecord(ctx.getState(),ctx.courseConfig.course);if(!r.participant_code)return status('STEP 1에서 익명코드를 먼저 확인하세요.');if(!validKcaas(r.pre_measurements?.kcaas)&&!validKcaas(r.post_measurements?.kcaas))return status('저장된 유효한 검사 결과가 없습니다.');downloadXlsx(kcaasRows([r]),'JOBFIT-KCAAS-PRE-POST.xlsx');status('개인 검사 결과를 저장했습니다.')};update();
+}
