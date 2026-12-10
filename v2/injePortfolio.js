@@ -1,6 +1,6 @@
-import {downloadPortfolioPptx,downloadFixedPortfolioPptx} from './portfolioPptx.js?v=4';
+import {downloadPortfolioPptx,downloadFixedPortfolioPptx} from './portfolioPptx.js?v=5';
 import {FONT_SOURCES,FONT_LINKS,loadPortfolioFonts} from './portfolioFonts.js?v=2';
-import {THEMES,FONTS,HEADINGS,ICONS,designSettings,SLIDE_CSS,fontCss,renderPortfolioSlides,portfolioHtml,downloadHtml} from './portfolioDesign.js?v=5';
+import {THEMES,FONTS,HEADINGS,ICONS,designSettings,SLIDE_CSS,fontCss,renderPortfolioSlides,portfolioHtml,downloadHtml} from './portfolioDesign.js?v=6';
 // INJE-only visual portfolio. Legacy jobPortfolio and all source records remain untouched.
 export const isInje=s=>['INJE2026','INJE-2026-2'].includes(String(s?.profile?.courseCode||'').toUpperCase());
 const clip=(s,n=350)=>String(s??'').trim().slice(0,n);
@@ -67,7 +67,19 @@ export const designPrompt=(d)=>{
 [학생 확인 기획 JSON]
 ${JSON.stringify(d.plan,null,2)}`;
 };
-export const visualPrompt=(d)=>`16:9 취업 포트폴리오 표지용 오리지널 콘셉트 이미지. 지원 직무 ${d.job}, 대표 경험 ${d.experiences.map(x=>x.title).join(', ')}. 실제 행동을 상징하는 주제를 하나만 고르고 주색 ${designSettings(d).primary}, 보조색 ${designSettings(d).secondary}에 맞춘 정제된 편집 디자인. 왼쪽 55%는 제목이 읽히는 여백, 오른쪽은 상징적인 시각 요소. 글자·로고·인물 신원·실제 증빙처럼 보이는 자료 금지. AI 생성 예시 이미지임을 명시.`;
+export const visualPrompt=(d)=>{
+ const p=designSettings(d),cover=d.plan?.slides?.[0];
+ return `당신은 신입 채용 포트폴리오의 아트디렉터입니다. 아래 내용에서 직무의 핵심 행동을 상징하는 키비주얼 한 장을 직접 생성하세요. 설명이나 PPT가 아니라 이미지 1장입니다.
+[직무] ${d.job}
+[표지 메시지] ${cover?.title||d.job}
+[대표 경험] ${d.experiences.map(x=>x.title).join(' / ')}
+[이미지 제작 지시]
+- 위 메시지에 어울리는 시각적 은유 하나를 선택하세요. 예: 마케팅은 고객 인사이트와 콘텐츠 기획, 품질관리는 정밀 검증과 공정 개선. 직무에 맞는 오리지널 소재로 구성합니다.
+- 16:9 가로형, 1600×900에 가까운 고해상도 이미지. 포트폴리오 오른쪽 이미지 영역에 들어갈 독립적인 구성으로, 중심 소재가 잘리지 않도록 사방 여백 10% 이상을 확보합니다.
+- 메인 색 ${p.primary}, 보조색 ${p.secondary}, 밝은 중립 배경. 차분한 편집 디자인, 자연스러운 깊이, 선명한 중심 소재, 불필요한 장식과 과장된 광고 연출 금지.
+- 글자·숫자·로고·워터마크·인물의 신원·실제 기업 문서·가짜 성과 그래프 금지. 실제 활동 사진이나 산출물처럼 오인될 이미지는 만들지 마세요.
+- AI 생성 콘셉트 이미지이며 실제 경험 증빙이 아닙니다. 이 표시 문구는 잡핏에서 별도로 넣으므로 이미지 자체에는 글자를 넣지 마세요.`;
+};
 export function parsePortfolio(raw,ex){
   const p=JSON.parse(String(raw).trim().replace(/^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$/gi,''));
   if(!Array.isArray(p.slides)||p.slides.length!==1+ex.length*2)throw Error('표지 1장과 경험당 2장이 필요합니다.');
@@ -89,8 +101,8 @@ export function mountVisualPortfolio(host,ctx,jobs){
   let d={job:initialJob,requirements,experiences:[],theme:'executive',color:'#2563A6',secondary:'#94A9BE',font:'Gmarket Sans',headingStyle:'line',iconStyle:'number',plan:null,confirmed:false,practice:false,...structuredClone(saved)};
   if(!d.job)d.job=initialJob;if(!d.requirements)d.requirements=jobRequirements(s,d.job);
   const initial=designSettings(d);Object.assign(d,{theme:initial.theme,color:initial.primary,secondary:initial.secondary,font:initial.font,headingStyle:initial.heading,iconStyle:initial.icon});
-  const images=Object.create(null),view=()=>({...d,images});
-  d.photoIds=Array.isArray(d.photoIds)?d.photoIds:[];if(d.photoIds.length)d.confirmed=false;
+  const images=Object.create(null);let keyVisual=null,keyVisualRequest=0;const view=()=>({...d,images,keyVisual});
+  d.photoIds=Array.isArray(d.photoIds)?d.photoIds:[];if(d.photoIds.length||d.keyVisualAttached)d.confirmed=false;
   let fontFiles=[],fontRequest=0,fontLoading=Promise.resolve(),fontReady=false;
   const esc=v=>ctx.escapeHtml(String(v??'')),el=id=>host.querySelector('#'+id);
   const save=()=>ctx.saveState({artifacts:{injeVisualPortfolio:d}});
@@ -104,6 +116,9 @@ export function mountVisualPortfolio(host,ctx,jobs){
  #vpCandidates .vpChoiceText small{color:var(--muted);font-size:12px;font-weight:500;line-height:1.5}
  #vpSelectionHeader{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:17px 0 0}
  #vpSelectionCount{background:var(--soft);color:#2448b6;border-radius:20px;padding:5px 10px;font-size:13px;white-space:nowrap}
+ #vpKeyVisual .vpKeyActions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
+ #vpChatGPT{font-size:13px;font-weight:600;padding:6px 10px;border:1px solid var(--line);border-radius:8px;text-decoration:none;color:#2451a3;background:white}
+ #vpKeyVisual details{margin-top:8px} #vpKeyVisual img{display:block;max-width:min(100%,280px);max-height:160px;object-fit:contain;margin:8px 0} #vpKeyVisual img[hidden]{display:none}
  #vpExperiences details>summary{font-weight:700;line-height:1.55;overflow-wrap:anywhere}
  @media(max-width:650px){#vpCandidates{grid-template-columns:minmax(0,1fr)}}
  </style>
@@ -119,7 +134,8 @@ export function mountVisualPortfolio(host,ctx,jobs){
   <details id="vpManualCopy" hidden><summary>프롬프트 직접 복사</summary><textarea id="vpCopyText" rows="5" readonly aria-label="복사할 기획 프롬프트"></textarea></details><textarea id="vpRaw" rows="4" placeholder="AI 답변 붙여넣기"></textarea><button class="btn primary" id="vpApply">AI 답변 반영</button><div id="vpChecks" class="help"></div>
   <p class="help">글꼴 선택</p><select id="vpFont" class="input">${FONTS.map(f=>`<option value="${esc(f)}" ${d.font===f?'selected':''}>${esc(f)}</option>`).join('')}</select>
   <p class="help"><a href="${FONT_LINKS['이사만루체']}" rel="noopener" target="_blank">눈누 · 이사만루체 무료 받기</a> · <a href="${FONT_LINKS['Gmarket Sans']}" rel="noopener" target="_blank">눈누 · Gmarket Sans 무료 받기</a></p>
-  <p id="vpFontStatus" class="help" role="status">글꼴을 불러오는 중입니다.</p><details><summary>자동 적용 실패 시 글꼴 파일 선택</summary><p class="help">선택한 글꼴의 Medium/Bold 파일만 첨부하세요. 현재 페이지에만 유지됩니다.</p><label>Medium <input id="vpFontRegular" type="file" accept=".ttf,.otf,.woff,.woff2"></label><label>Bold <input id="vpFontBold" type="file" accept=".ttf,.otf,.woff,.woff2"></label></details></div>
+  <p id="vpFontStatus" class="help" role="status">글꼴을 불러오는 중입니다.</p><details><summary>자동 적용 실패 시 글꼴 파일 선택</summary><p class="help">선택한 글꼴의 Medium/Bold 파일만 첨부하세요. 현재 페이지에만 유지됩니다.</p><label>Medium <input id="vpFontRegular" type="file" accept=".ttf,.otf,.woff,.woff2"></label><label>Bold <input id="vpFontBold" type="file" accept=".ttf,.otf,.woff,.woff2"></label></details>
+  <details id="vpKeyVisual" ${d.keyVisualAttached?'open':''}><summary>키비주얼 만들기 · 선택</summary><p class="help">표지에 들어갈 대표 이미지를 만듭니다. 없어도 저장할 수 있습니다.</p><div class="vpKeyActions"><button type="button" class="btn secondary" id="vpKeyCopy">이미지 프롬프트 복사</button><a id="vpChatGPT" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT 열기 ↗</a></div><p class="help">복사한 글을 ChatGPT에 붙여넣고 생성한 이미지를 내려받아 첨부하세요. 외부 AI에 보낼 내용에 개인정보가 없는지 확인하세요.</p><details id="vpKeyManual" hidden><summary>이미지 프롬프트 직접 복사</summary><textarea id="vpKeyText" rows="5" readonly aria-label="키비주얼 프롬프트"></textarea></details><label>생성 이미지 첨부 (PNG/JPG/WebP, 10MB 이하)<input id="vpKeyFile" type="file" accept="image/png,image/jpeg,image/webp"></label><p id="vpKeyStatus" class="help" role="status"></p><img id="vpKeyThumb" hidden alt="AI 생성 키비주얼 미리보기"><button type="button" class="btn outline" id="vpKeyRemove" hidden>이미지 제외</button><p class="help">AI 생성 이미지는 실제 증빙과 구분해 표지에 표시합니다. 이미지는 현재 화면에만 유지됩니다.</p></details></div>
   <div class="summaryBox"><h3>03 · 미리보기 및 저장</h3><div id="vpPreview" class="jfSlideList"></div><label class="checkRow"><input type="checkbox" id="vpConfirm" ${d.confirmed?'checked':''}>실제 행동·수치·역할·이미지 출처를 확인했습니다.</label><div class="actions"><button class="btn primary" id="vpPdf">PDF 저장</button><button class="btn secondary" id="vpNativePpt">편집용 PPTX</button></div><details><summary>다른 형식으로 저장 (선택)</summary><div class="actions"><button class="btn secondary" id="vpFixedPpt">글꼴 고정 PPTX</button><button class="btn secondary" id="vpHtml">HTML</button></div><p class="help">편집용 PPTX는 해당 글꼴을 PC에 설치해야 합니다. 글꼴 고정 PPTX는 이미지로 저장됩니다.</p></details><p id="vpStatus" role="status" class="status"></p></div>`;
   const status=t=>{el('vpStatus').textContent=t;ctx.toast(t)};
   const invalidate=()=>{d.confirmed=false;el('vpConfirm').checked=false;d.stale=true;renderSlides();save()};
@@ -129,7 +145,8 @@ export function mountVisualPortfolio(host,ctx,jobs){
     el('vpExperiences').querySelectorAll('[data-vp-clear-photo]').forEach(b=>b.onclick=()=>{const x=d.experiences[+b.dataset.vpClearPhoto];delete images[x.id];d.photoIds=d.photoIds.filter(id=>id!==x.id);d.confirmed=false;el('vpConfirm').checked=false;save();renderExperiences();renderSlides()});
     el('vpExperiences').querySelectorAll('[data-vp-photo]').forEach(a=>a.onchange=async()=>{const x=d.experiences[+a.dataset.vpPhoto],f=a.files?.[0];if(!x||!f)return;try{if(f.size>10*1024*1024)throw Error('사진은 10MB 이하만 가능합니다.');const url=URL.createObjectURL(f),img=new Image();try{img.src=url;await img.decode();const scale=Math.min(1,1400/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);images[x.id]={url:c.toDataURL('image/jpeg',.87),width:c.width,height:c.height};d.photoIds=[...new Set([...d.photoIds,x.id])];d.confirmed=false;el('vpConfirm').checked=false;save();renderSlides();a.nextElementSibling.textContent='사진 첨부 완료';}finally{URL.revokeObjectURL(url)}}catch(e){status(e.message)}});
     el('vpExperiences').querySelectorAll('[data-vp-remove]').forEach(b=>b.onclick=()=>{const removed=d.experiences.splice(+b.dataset.vpRemove,1)[0];d.photoIds=d.photoIds.filter(id=>id!==removed.id);delete images[removed.id];host.querySelectorAll('[data-vp-candidate]').forEach(c=>c.checked=d.experiences.some(x=>x.id===candidates[+c.dataset.vpCandidate].id));renderExperiences();invalidate()});}
-  function renderSlides(){el('vpChecks').textContent=d.photoIds.some(id=>!images[id])?'첨부했던 증빙 사진은 다시 선택해야 합니다. ':'';el('vpChecks').textContent+=d.stale?'입력 내용이 변경되었습니다. 포트폴리오를 다시 만드세요.':d.plan?.checks?.length?'확인 필요: '+d.plan.checks.join(' · '):'';el('vpPreview').innerHTML=renderPortfolioSlides(view(),fontFiles)||'<p class="help">기획을 반영하면 슬라이드가 표시됩니다.</p>'}
+  function renderKeyVisual(){el('vpKeyStatus').textContent=keyVisual?'표지 이미지 첨부 완료':d.keyVisualAttached?'첨부했던 이미지 다시 선택 또는 제외 필요':'아직 첨부하지 않았습니다.';el('vpKeyThumb').hidden=!keyVisual;if(keyVisual)el('vpKeyThumb').src=keyVisual.url;else el('vpKeyThumb').removeAttribute('src');el('vpKeyRemove').hidden=!d.keyVisualAttached;}
+  function renderSlides(){renderKeyVisual();el('vpChecks').textContent=d.photoIds.some(id=>!images[id])?'첨부했던 증빙 사진은 다시 선택해야 합니다. ':'';if(d.keyVisualAttached&&!keyVisual)el('vpChecks').textContent+='키비주얼 재첨부 또는 제외가 필요합니다. ';el('vpChecks').textContent+=d.stale?'입력 내용이 변경되었습니다. 포트폴리오를 다시 만드세요.':d.plan?.checks?.length?'확인 필요: '+d.plan.checks.join(' · '):'';el('vpPreview').innerHTML=renderPortfolioSlides(view(),fontFiles)||'<p class="help">기획을 반영하면 슬라이드가 표시됩니다.</p>'}
   function refreshDesign(){readSettings();renderSlides();save()}
   function installFonts(files){fontFiles=files;el('vpFontStyles').textContent=fontCss(files);renderSlides()}
   function changeFont(){
@@ -157,12 +174,16 @@ export function mountVisualPortfolio(host,ctx,jobs){
   for(const id of ['vpReq','vpPractice'])el(id).onchange=()=>{readSettings();invalidate()};
   el('vpFont').onchange=()=>{el('vpFontRegular').value='';el('vpFontBold').value='';refreshDesign();changeFont()};
   host.querySelectorAll('[data-vp-candidate]').forEach(c=>c.onchange=()=>{const x=candidates[+c.dataset.vpCandidate];if(c.checked){if(d.experiences.length>=5){c.checked=false;return status('최대 5개 선택하세요.')}d.experiences.push({...x})}else {d.experiences=d.experiences.filter(e=>e.id!==x.id);d.photoIds=d.photoIds.filter(id=>id!==x.id);delete images[x.id];}renderExperiences();invalidate()});
-  el('vpGoStep3').onclick=()=>{if(Object.keys(images).length&&!confirm('STEP 3에서 돌아오면 증빙 사진은 다시 첨부해야 합니다. 이동할까요?'))return;readSettings();d.rawDraft=el('vpRaw').value;save();ctx.navigate(2)};
+  el('vpGoStep3').onclick=()=>{if((Object.keys(images).length||keyVisual)&&!confirm('STEP 3에서 돌아오면 첨부 이미지는 다시 선택해야 합니다. 이동할까요?'))return;readSettings();d.rawDraft=el('vpRaw').value;save();ctx.navigate(2)};
   el('vpAdd').onclick=()=>{if(d.experiences.length>=5)return status('최대 5개 선택하세요.');d.experiences.push({id:'manual-'+Date.now(),title:'',action:'',verified:false});renderExperiences();invalidate()};
   el('vpPlanCopy').onclick=()=>{try{valid();save();copy(planningPrompt({...d,related:relatedEvidence(s,d)}))}catch(e){status(e.message)}};
+  el('vpKeyCopy').onclick=async()=>{try{valid();if(!d.plan||d.stale)throw Error('먼저 포트폴리오 초안을 만들거나 AI 답변을 반영하세요.');const t=visualPrompt(d);el('vpKeyText').value=t;el('vpKeyManual').hidden=false;try{await navigator.clipboard.writeText(t);el('vpKeyManual').open=false;status('이미지 프롬프트를 복사했습니다. ChatGPT에 붙여넣으세요.')}catch{el('vpKeyManual').open=true;el('vpKeyText').focus();el('vpKeyText').select();status('이미지 프롬프트를 직접 복사하세요.')}}catch(e){status(e.message)}};
+  const updateKeyVisual=()=>{d.confirmed=false;el('vpConfirm').checked=false;save();renderSlides()};
+  el('vpKeyFile').onchange=async()=>{const f=el('vpKeyFile').files?.[0];if(!f)return;const req=++keyVisualRequest;try{if(f.size>10*1024*1024)throw Error('이미지는 10MB 이하만 가능합니다.');if(!['image/png','image/jpeg','image/webp'].includes(f.type))throw Error('PNG, JPG, WebP 이미지를 선택하세요.');const url=URL.createObjectURL(f),img=new Image();try{img.src=url;await img.decode();const scale=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);if(req!==keyVisualRequest)return;keyVisual={url:c.toDataURL('image/jpeg',.9),width:c.width,height:c.height};d.keyVisualAttached=true;updateKeyVisual();status('표지에 키비주얼을 적용했습니다.')}finally{URL.revokeObjectURL(url)}}catch(e){if(req===keyVisualRequest){el('vpKeyFile').value='';status(e.message)}}};
+  el('vpKeyRemove').onclick=()=>{keyVisualRequest++;keyVisual=null;d.keyVisualAttached=false;el('vpKeyFile').value='';updateKeyVisual();status('표지 이미지를 제외했습니다.')};
   el('vpDraft').onclick=()=>{try{valid();d.plan=draftPortfolio(d);d.stale=false;d.confirmed=false;el('vpConfirm').checked=false;save();renderSlides();status('기본 초안을 만들었습니다.')}catch(e){status(e.message)}};
   el('vpApply').onclick=()=>{try{valid();d.plan=parsePortfolio(el('vpRaw').value,d.experiences);d.stale=false;d.confirmed=false;el('vpConfirm').checked=false;save();renderSlides();status('기획을 반영했습니다. 원경험과 대조해 주세요.')}catch(e){status(e.message)}};
-  const requirePlan=()=>{if(d.photoIds.some(id=>!images[id]))throw Error('첨부했던 증빙 사진을 다시 선택하거나 사진 제외를 누르세요.');if(!d.plan||d.stale)throw Error('직무·경험을 확인하고 포트폴리오를 다시 만드세요.')};
+  const requirePlan=()=>{if(d.keyVisualAttached&&!keyVisual)throw Error('키비주얼 이미지를 다시 첨부하거나 이미지 제외를 누르세요.');if(d.photoIds.some(id=>!images[id]))throw Error('첨부했던 증빙 사진을 다시 선택하거나 사진 제외를 누르세요.');if(!d.plan||d.stale)throw Error('직무·경험을 확인하고 포트폴리오를 다시 만드세요.')};
   el('vpConfirm').onchange=()=>{d.confirmed=el('vpConfirm').checked;save()};
   el('vpNativePpt').onclick=()=>{try{requirePlan();if(!d.confirmed)throw Error('원경험과 대조한 뒤 최종 확인을 체크하세요.');downloadPortfolioPptx(view());status('PPTX 다운로드를 시작했습니다.')}catch(e){status(e.message)}};
   el('vpFixedPpt').onclick=async()=>{try{requirePlan();if(!d.confirmed)throw Error('원경험과 대조한 뒤 최종 확인을 체크하세요.');await requireFonts();await downloadFixedPortfolioPptx(view(),fontFiles.length?'JOBFIT-Uploaded':d.font);status('글꼴 고정 PPTX 다운로드를 시작했습니다.')}catch(e){status(e.message)}};
