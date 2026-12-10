@@ -19,7 +19,9 @@ for(const [engine,label,device] of [[chromium,'PC',{}],[chromium,'Android',devic
   assert.equal(await page.locator('#vpJob').inputValue(),'브랜드 마케팅');
   assert.match(await page.locator('#vpReq').inputValue(),/고객 반응 분석/);
   assert.equal(await page.locator('[data-vp-candidate]').count(),1);
+  assert.equal(await page.locator('#vpSelectionCount').textContent(),'선택 0 / 5');
   await page.locator('[data-vp-candidate="0"]').check();
+  assert.equal(await page.locator('#vpSelectionCount').textContent(),'선택 1 / 5');
   await page.locator('#vpPractice').check();
   await page.locator('#vpDraft').click();
   assert.equal(await page.locator('#vpPreview .jfSlide').count(),3);
@@ -59,11 +61,16 @@ for(const [engine,label,device] of [[chromium,'PC',{}],[chromium,'Android',devic
   await page.locator('#jfGuideScope').selectOption('교외');
   await page.locator('#jfGuideGroup').selectOption('아르바이트');
   await page.locator('#jfGuideActivity').selectOption('카페');
+  assert.equal(await page.locator('#jfGuideCards .jfGuideCard').count(),4);
+  assert.deepEqual(await page.locator('#jfGuideCards .jfGuideCard').first().locator('dt').allTextContents(),['상황','내 행동','결과·근거']);
+  assert.equal(await page.locator('#jfGuideCards').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),label==='PC'?2:1);
+  assert(await page.locator('#jfGuideCards').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   await page.locator('#jfGuideAxis').selectOption('고객·이용자 불만');
   assert.equal(await page.locator('[data-jf-guide]').count(),1);
   await page.locator('#jfGuideSearch').fill('카페 고객');
   assert.equal(await page.locator('[data-jf-guide]').count(),1);
   await page.locator('[data-jf-guide]').click();
+  assert.equal(await page.locator('[data-jf-guide]').getAttribute('aria-pressed'),'true');
   await page.locator('#jfGuideTitle').fill('QA 가상 카페 고객 응대');
   await page.locator('#jfGuideSave').click();
   const inv=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).assessments.experienceCompetency.inventory,key);
@@ -89,6 +96,7 @@ for(const [engine,label,device] of [[chromium,'PC',{}],[chromium,'Android',devic
   await page.locator('#returnInjePortfolio').click();
   await page.waitForSelector('#vpJob');
   assert.equal(await page.locator('[data-vp-candidate]').count(),2);
+  assert.equal(await page.locator('#vpSelectionCount').textContent(),'선택 1 / 5');
   assert.equal(await page.locator('#vpRaw').inputValue(),'기존 AI 답변 보존 확인');
   assert.equal(await page.locator('#vpPreview .jfSlide').count(),3);
   const after=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).assessments.experienceCompetency.experiences,key);

@@ -1,5 +1,5 @@
-import {isInje} from '../injePortfolio.js?v=6';
-import {mountExperienceGuide} from '../experienceGuide.js?v=1';
+import {isInje} from '../injePortfolio.js?v=7';
+import {mountExperienceGuide} from '../experienceGuide.js?v=2';
 const WEEK4_VERSION='experience-competency-step3-v11';
 const COMPETENCY_DICTIONARY=[
   ['C01','의사소통','설명·질문·경청·문서작성·정보전달'],

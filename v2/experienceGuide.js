@@ -46,13 +46,36 @@ export function findExperienceGuides(filters={}){
 }
 export function mountExperienceGuide(host,onRecord){
  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- host.innerHTML=`<details class="detailsBox" id="jfExperienceGuide" open><summary><b>경험 찾기 · 내 경험이 기억나지 않을 때</b></summary>
- <p class="help">교내·교외 활동이나 문제 유형에서 실제로 했던 일을 떠올려 보세요. 아래 카드는 질문이며 답변이나 성과를 대신 작성하지 않습니다.</p>
- <label>경험 검색 <input id="jfGuideSearch" type="search" placeholder="예: 카페 고객, 발표 일정, AI 데이터"></label>
- <div class="grid2"><label>활동 장소 <select id="jfGuideScope"><option>교내</option><option>교외</option></select></label><label>활동 분류 <select id="jfGuideGroup"></select></label><label>세부 활동 <select id="jfGuideActivity"></select></label><label>문제 유형 <select id="jfGuideAxis"><option value="">전체 문제</option>${PROBLEM_GUIDES.map(p=>`<option>${esc(p.axis)}</option>`).join('')}</select></label></div>
- <div id="jfGuideStatus" class="help" role="status"></div><div id="jfGuideCards" class="grid2"></div>
+ host.innerHTML=`<style>
+ #jfExperienceGuide{padding:16px;background:#fff;border:1px solid var(--line);border-radius:16px}
+ #jfExperienceGuide .jfGuideFilter{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0;padding:14px;border-radius:12px;background:#f5f7fb}
+ #jfExperienceGuide .jfGuideFilter label{margin:0;min-width:0;font-weight:650}
+ #jfExperienceGuide .jfGuideFilter select,#jfExperienceGuide input{width:100%;min-width:0;margin-top:5px}
+ #jfExperienceGuide .jfGuideSearch{display:block;margin:12px 0}
+ #jfExperienceGuide #jfGuideCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ #jfExperienceGuide .jfGuideCard{display:flex;flex-direction:column;gap:10px;min-width:0;padding:16px;border:1px solid var(--line);border-radius:14px;background:#fff}
+ #jfExperienceGuide .jfGuideCard.selected{border-color:var(--primary);background:#f7f9ff}
+ #jfExperienceGuide .jfGuideCard small{font-size:12px;color:var(--muted);line-height:1.5}
+ #jfExperienceGuide .jfGuideCard h4{font-size:17px;line-height:1.4;margin:0}
+ #jfExperienceGuide .jfGuideCard dl{display:grid;gap:8px;margin:0 0 4px}
+ #jfExperienceGuide .jfGuideCard dl div{border-top:1px solid var(--line);padding-top:8px;display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px}
+ #jfExperienceGuide .jfGuideCard dt{font-size:12px;font-weight:750;color:#41516e}
+ #jfExperienceGuide .jfGuideCard dd{margin:0;font-size:14px;line-height:1.6;overflow-wrap:anywhere}
+ #jfExperienceGuide .jfGuideCard button{margin-top:auto;width:100%}
+ #jfExperienceGuide #jfGuideStatus{margin:16px 0 10px;font-weight:700}
+ #jfExperienceGuide #jfGuidePager{justify-content:center;align-items:center}
+ #jfExperienceGuide #jfGuideRecord{border:1px solid var(--primary);background:#f7f9ff;margin:12px 0}
+ #jfExperienceGuide #jfGuideRecord[hidden]{display:none!important}
+ @media(max-width:650px){#jfExperienceGuide{padding:12px}#jfExperienceGuide .jfGuideFilter,#jfExperienceGuide #jfGuideCards{grid-template-columns:minmax(0,1fr)}#jfExperienceGuide .jfGuideCard{padding:14px}}
+ </style><details class="detailsBox" id="jfExperienceGuide" open><summary><b>내 경험 찾기</b></summary>
+ <p class="help">기억나는 활동을 골라 실제로 했던 일을 떠올려 보세요. 아래 카드는 답변이 아닌 질문입니다.</p>
+ <b>① 활동과 문제 유형 선택</b>
+ <div class="jfGuideFilter"><label>활동 장소 <select id="jfGuideScope"><option>교내</option><option>교외</option></select></label><label>활동 분류 <select id="jfGuideGroup"></select></label><label>세부 활동 <select id="jfGuideActivity"></select></label><label>문제 유형 (선택) <select id="jfGuideAxis"><option value="">전체 문제</option>${PROBLEM_GUIDES.map(p=>`<option>${esc(p.axis)}</option>`).join('')}</select></label></div>
+ <label class="jfGuideSearch">또는 키워드로 검색 <input id="jfGuideSearch" type="search" placeholder="예: 카페 고객, 조별 발표"></label>
+ <b>② 나와 비슷한 상황 찾기</b>
+ <div id="jfGuideStatus" class="help" role="status"></div><div id="jfGuideCards"></div>
  <div id="jfGuidePager" class="actions"></div>
- <div id="jfGuideRecord" class="summaryBox" hidden><b id="jfGuideSelected"></b><p class="help">실제로 한 경험의 이름만 적으세요. 저장 후 기존 AI 인터뷰에서 행동과 결과를 확인합니다.</p><label>내 경험 이름 <input id="jfGuideTitle" type="text" maxlength="160" placeholder="예: 카페 아르바이트 고객 응대"></label><div class="actions"><button type="button" id="jfGuideSave" class="btn primary">내 경험 리스트에 추가</button><button type="button" id="jfGuideCancel" class="btn outline">취소</button></div><p id="jfGuideRecordStatus" class="help" role="status"></p></div>
+ <div id="jfGuideRecord" class="summaryBox" hidden><b>③ 내 경험 기록하기</b><p id="jfGuideSelected"></p><label>실제 경험 이름 <input id="jfGuideTitle" type="text" maxlength="160" placeholder="예: 카페 아르바이트 고객 응대"></label><p class="help">행동과 결과는 추가한 뒤 기존 AI 인터뷰에서 정리하세요.</p><div class="actions"><button type="button" id="jfGuideSave" class="btn primary">내 경험 리스트에 추가</button><button type="button" id="jfGuideCancel" class="btn outline">취소</button></div><p id="jfGuideRecordStatus" class="help" role="status"></p></div>
  </details>`;
  const el=id=>host.querySelector('#'+id),scope=el('jfGuideScope'),group=el('jfGuideGroup'),activity=el('jfGuideActivity'),axis=el('jfGuideAxis'),query=el('jfGuideSearch');
  let selected=null,page=0,results=[];
@@ -63,16 +86,17 @@ export function mountExperienceGuide(host,onRecord){
   const q=query.value.trim();
   group.disabled=!!q;activity.disabled=!!q;scope.disabled=!!q;
   results=q||activity.value?findExperienceGuides({query:q,scope:scope.value,group:group.value,activity:activity.value,axis:axis.value}):[];
-  const size=6,max=Math.max(1,Math.ceil(results.length/size));page=Math.max(0,Math.min(page,max-1));
-  el('jfGuideStatus').textContent=q||activity.value?(results.length?results.length+'개 질문 · '+(page+1)+' / '+max+'페이지':'검색 결과가 없습니다. 다른 검색어 또는 문제 유형을 선택하세요.'):'분류와 세부 활동을 선택하거나 검색하세요.';
-  el('jfGuideCards').innerHTML=results.slice(page*size,(page+1)*size).map((x,i)=>`<article class="summaryBox" style="min-width:0"><small>${esc(x.scope+' · '+x.group)}</small><h4>${esc(x.title)}</h4><ul><li>${esc(x.problem)}</li><li>${esc(x.action)}</li><li>${esc(x.result)}</li></ul><button type="button" class="btn secondary" data-jf-guide="${i+page*size}">이런 경험이 있었어요</button></article>`).join('');
-  el('jfGuidePager').innerHTML=max>1?`<button type="button" class="btn outline" data-guide-page="-1" ${page===0?'disabled':''}>이전</button><button type="button" class="btn outline" data-guide-page="1" ${page>=max-1?'disabled':''}>다음</button>`:'';
+  const size=4,max=Math.max(1,Math.ceil(results.length/size));page=Math.max(0,Math.min(page,max-1));
+  el('jfGuideStatus').textContent=q||activity.value?(results.length?results.length+'개 상황 · '+(page+1)+' / '+max+'페이지':'검색 결과가 없습니다. 다른 검색어 또는 문제 유형을 선택하세요.'):'분류와 세부 활동을 선택하거나 검색하세요.';
+  el('jfGuideCards').innerHTML=results.slice(page*size,(page+1)*size).map((x,i)=>`<article class="jfGuideCard${selected?.title===x.title?' selected':''}"><small>${esc(x.scope+' · '+x.group+' / '+x.activity)}</small><h4>${esc(x.axis)}</h4><dl><div><dt>상황</dt><dd>${esc(x.problem)}</dd></div><div><dt>내 행동</dt><dd>${esc(x.action)}</dd></div><div><dt>결과·근거</dt><dd>${esc(x.result)}</dd></div></dl><button type="button" class="btn secondary" data-jf-guide="${i+page*size}" aria-pressed="${selected?.title===x.title?'true':'false'}">이런 경험이 있었어요</button></article>`).join('');
+  el('jfGuidePager').innerHTML=max>1?`<button type="button" class="btn outline" data-guide-page="-1" ${page===0?'disabled':''}>이전</button><span>${page+1} / ${max}</span><button type="button" class="btn outline" data-guide-page="1" ${page>=max-1?'disabled':''}>다음</button>`:'';
+
  }
  function resetPage(){page=0;showCards()}
  scope.onchange=()=>{updateGroups();resetPage()};group.onchange=()=>{updateActivities();resetPage()};activity.onchange=axis.onchange=query.oninput=resetPage;
- el('jfGuideCards').onclick=e=>{const b=e.target.closest('[data-jf-guide]');if(!b)return;selected=results[Number(b.dataset.jfGuide)];if(!selected)return;el('jfGuideSelected').textContent=selected.title;el('jfGuideRecord').hidden=false;el('jfGuideRecordStatus').textContent='';el('jfGuideTitle').focus()};
+ el('jfGuideCards').onclick=e=>{const b=e.target.closest('[data-jf-guide]');if(!b)return;selected=results[Number(b.dataset.jfGuide)];if(!selected)return;showCards();el('jfGuideSelected').textContent=selected.title;el('jfGuideRecord').hidden=false;el('jfGuideRecordStatus').textContent='';el('jfGuideTitle').focus()};
  el('jfGuidePager').onclick=e=>{const b=e.target.closest('[data-guide-page]');if(b){page+=Number(b.dataset.guidePage);showCards()}};
- el('jfGuideCancel').onclick=()=>{selected=null;el('jfGuideRecord').hidden=true;el('jfGuideTitle').value=''};
+ el('jfGuideCancel').onclick=()=>{selected=null;el('jfGuideRecord').hidden=true;el('jfGuideTitle').value='';showCards()};
  el('jfGuideSave').onclick=()=>{const title=el('jfGuideTitle').value.trim();if(!selected||!title){el('jfGuideRecordStatus').textContent='내가 실제로 했던 경험의 이름을 입력하세요.';return}const ok=onRecord({title,category:selected.category,guide:{scope:selected.scope,group:selected.group,activity:selected.activity,axis:selected.axis}});el('jfGuideRecordStatus').textContent=ok?'경험 리스트에 추가했습니다. 아래 목록에서 분석할 경험을 고르세요.':'이미 같은 경험이 리스트에 있습니다.';if(ok)el('jfGuideTitle').value=''};
  el('jfGuideTitle').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();el('jfGuideSave').click()}};
  updateGroups();showCards();
