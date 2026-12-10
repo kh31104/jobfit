@@ -53,6 +53,7 @@ try{
   await page.locator('.stepBtn[data-step="11"]').click();
   await page.waitForSelector('#vpJob');
   await page.locator('#vpJob').fill('브랜드 마케팅');
+  await page.locator('#vpAdd').locator('xpath=ancestor::details').evaluate(e=>e.open=true);
   await page.locator('#vpAdd').click();
   await page.locator('[data-vp-key="title"]').fill('가상 후기 분류');
   await page.locator('[data-vp-key="action"]').fill('가상 후기 60건을 분류했다');
