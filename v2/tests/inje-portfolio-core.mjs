@@ -1,7 +1,7 @@
 import {findExperienceGuides,PROBLEM_GUIDES,EXPERIENCE_GROUPS} from '../experienceGuide.js';
 import assert from 'node:assert/strict';
 import {writeFile} from 'node:fs/promises';
-import {isInje,portfolioEvidence,portfolioCandidates,planningPrompt,parsePortfolio,designPrompt,visualPrompt,draftPortfolio,jobRequirements,relatedEvidence} from '../injePortfolio.js';
+import {isInje,portfolioEvidence,portfolioCandidates,emptyPortfolioExperience,planningPrompt,parsePortfolio,designPrompt,visualPrompt,draftPortfolio,jobRequirements,relatedEvidence} from '../injePortfolio.js';
 import {kScores,kcaasRows,studentKRecord,xlsx,K_VERSION} from '../kcaasExport.js';
 import {portfolioPptx} from '../portfolioPptx.js';
 import {portfolioScene,portfolioHtml,designSettings,THEMES,fontCss} from '../portfolioDesign.js';
@@ -62,3 +62,11 @@ assert.deepEqual(bridge,original);
 bridge.assessments.experienceCompetency.draft=null;
 assert.equal(portfolioCandidates(bridge)[1].action,'');
 console.log('PASS STEP 3 named inventory and draft bridge: source preservation and unverified label');
+
+assert(emptyPortfolioExperience({id:'manual-1',title:'',action:'',verified:false}));
+assert(!emptyPortfolioExperience({id:'manual-1',title:'',role:'기존 역할',verified:false}));
+assert(!emptyPortfolioExperience({id:'manual-1',title:'',action:'',verified:false},['manual-1']));
+assert(!emptyPortfolioExperience({id:'manual-1',title:'',action:'',verified:false},[],{slides:[{experienceId:'manual-1'}]}));
+assert(!emptyPortfolioExperience({id:'manual-1',title:'',custom:'보존'}));
+assert(!emptyPortfolioExperience({id:'qa1',title:'',verified:false}));
+console.log('PASS only empty manual portfolio slots are eligible for reuse');
