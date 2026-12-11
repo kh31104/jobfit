@@ -37,6 +37,7 @@ for(const [engine,label,device] of [[chromium,'PC',{}],[chromium,'Android',devic
    assert(await page.evaluate(()=>Array.from(document.fonts).filter(f=>f.family.includes('JOBFIT-Uploaded')&&f.status==='loaded').length>=2));
   }
   await page.locator('#vpKeyVisual summary').first().click();
+  assert(await page.locator('#vpKeyVisual .help').filter({hasText:'새로고침하면 키비주얼 이미지를 다시 첨부해야 합니다. 이미지 적용 후 포트폴리오를 바로 저장하세요.'}).isVisible());
   assert.equal(await page.locator('#vpChatGPT').getAttribute('href'),'https://chatgpt.com/');
   assert.equal(await page.locator('#vpChatGPT').getAttribute('target'),'_blank');
   await page.locator('#vpKeyCopy').click();
