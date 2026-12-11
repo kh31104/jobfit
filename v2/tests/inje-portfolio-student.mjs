@@ -20,7 +20,13 @@ for(const [engine,label,device] of [[chromium,'PC',{}],[chromium,'Android',devic
   assert.match(await page.locator('#vpReq').inputValue(),/고객 반응 분석/);
   assert.equal(await page.locator('[data-vp-candidate]').count(),1);
   assert.equal(await page.locator('#vpSelectionCount').textContent(),'선택 0 / 5');
+  // A blank manual card must not consume a slot when selecting a STEP 3 experience.
+  await page.locator('#vpAdd').click();
+  await page.locator('#vpAdd').click();
+  assert.equal(await page.locator('#vpExperiences details').count(),1);
   await page.locator('[data-vp-candidate="0"]').check();
+  assert.equal(await page.locator('#vpExperiences details').count(),1);
+  assert.equal(await page.locator('[data-vp-i="0"][data-vp-key="title"]').inputValue(),exp.title);
   assert.equal(await page.locator('#vpSelectionCount').textContent(),'선택 1 / 5');
   await page.locator('#vpPractice').check();
   await page.locator('#vpDraft').click();
@@ -145,6 +151,23 @@ for(const [engine,label,device] of [[chromium,'PC',{}],[chromium,'Android',devic
   assert.equal(await page.locator('#vpPreview .jfSlide').count(),3);
   const after=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).assessments.experienceCompetency.experiences,key);
   for(const original of before)assert.deepEqual(after.find(x=>x.id===original.id),original);
+  // Independently start STEP 11 with no STEP 3 records and verify direct entry persists.
+  const direct=structuredClone(fixture);direct.assessments.experienceCompetency={experiences:[]};
+  await page.evaluate(([k,v])=>localStorage.setItem(k,JSON.stringify(v)),[key,direct]);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForSelector('#vpJob');
+  assert.equal(await page.locator('[data-vp-candidate]').count(),0);
+  await page.locator('#vpAdd').click();
+  await page.locator('[data-vp-i="0"][data-vp-key="title"]').fill('QA 직접 입력 경험');
+  await page.locator('[data-vp-i="0"][data-vp-key="action"]').fill('직접 자료 정리');
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForSelector('#vpJob');
+  assert.equal(await page.locator('#vpSelectionCount').textContent(),'선택 1 / 5');
+  assert.equal(await page.locator('[data-vp-i="0"][data-vp-key="action"]').inputValue(),'직접 자료 정리');
+  await page.locator('#vpDraft').click();
+  assert.equal(await page.locator('#vpPreview .jfSlide').count(),3);
+  assert.deepEqual(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).assessments.experienceCompetency.experiences,key),[]);
+  console.log('PASS '+label+' direct entry without STEP 3, persistence and draft');
   console.log('PASS '+label+' experience discovery, actual entry only, STEP 3 save and STEP 11 round trip');
   console.log('PASS '+label+' STEP 11: legacy import, evidence selection, clipboard fallback, both fonts, PDF preview, reload, source preservation');
  }finally{await browser.close()}
