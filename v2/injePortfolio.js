@@ -8,6 +8,17 @@ export function portfolioEvidence(s){
   const list=s.assessments?.experienceCompetency?.experiences||[];
   return list.filter(x=>x.factChecked&&x.title&&x.action).map((x,i)=>({id:String(x.id||'experience-'+i),title:clip(x.title,120),situation:clip(x.situation),task:clip(x.challenge||x.task),role:clip(x.roleTitle||x.role),period:clip(x.period),action:clip(x.action,1100),judgment:clip(x.reason),method:clip(x.method),result:clip(x.result,650),evidence:clip(x.evidence),verified:true}));
 }
+// Portfolio-only bridge: named inventory records and unfinished STAR drafts are not verified evidence.
+export function portfolioCandidates(s){
+ const ec=s.assessments?.experienceCompetency||{},verified=portfolioEvidence(s),draft=ec.draft||{};
+ const out=[...verified],key=x=>clip(x?.title,120),matching=x=>key(x)&&key(x)===key(draft)&&(!x.category||!draft.category||x.category===draft.category);
+ const add=(x,id)=>{if(!key(x)||out.some(e=>key(e)===key(x)))return;
+ const raw=matching(x)?draft:x;
+ out.push({id,title:key(x),situation:clip(raw.situation),task:clip(raw.challenge||raw.task),role:clip(raw.roleTitle||raw.role),period:clip(raw.period),action:clip(raw.action,1100),judgment:clip(raw.reason),method:clip(raw.method),result:clip(raw.result,650),evidence:clip(raw.evidence),verified:false});};
+ for(const x of ec.inventory||[])add(x,'inventory-'+String(x.id||key(x)));
+ add(draft,'draft-'+String(draft.editId||key(draft)));
+ return out;
+}
 export function jobRequirements(s,job){
  const norm=x=>String(x||'').trim().replace(/\s+/g,'').toLowerCase();
  const key=norm(job);if(!key)return '';
@@ -94,7 +105,9 @@ export function parsePortfolio(raw,ex){
   return {slides,checks:Array.isArray(p.checks)?p.checks.slice(0,20).map(x=>clip(x,160)):[]};
 }
 export function mountVisualPortfolio(host,ctx,jobs){
-  const s=ctx.getState(),saved=s.artifacts?.injeVisualPortfolio||{},candidates=portfolioEvidence(s);
+  const s=ctx.getState(),saved=s.artifacts?.injeVisualPortfolio||{},candidates=portfolioCandidates(s);
+  // Keep selected portfolio snapshots intact when their STEP 3 source is completed later.
+  for(const x of candidates){const prior=(saved.experiences||[]).find(e=>e.id===x.id||((e.id?.startsWith('inventory-')||e.id?.startsWith('draft-'))&&e.title===x.title));if(prior)x.id=prior.id;}
   const explorer=s.artifacts?.jobExplorer||{};
  const options=jobs?.length?jobs:[...new Set((explorer.targetCombos||[]).slice().sort((a,b)=>(a.priority||99)-(b.priority||99)).map(c=>c.jobId))].map(id=>(explorer.candidates||[]).find(j=>j.id===id)).filter(Boolean);
  const initialJob=options[0]?.title||'',requirements=jobRequirements(s,initialJob);
@@ -126,8 +139,8 @@ export function mountVisualPortfolio(host,ctx,jobs){
   <label>지원직무 <input id="vpJob" class="input" list="vpJobs" value="${esc(d.job)}"><datalist id="vpJobs">${options.map(j=>`<option value="${esc(j.title)}"></option>`).join('')}</datalist></label>
   <details><summary>직무 요구 확인 · 선택</summary><textarea id="vpReq" placeholder="STEP 5 직무분석 자동 불러오기">${esc(d.requirements)}</textarea></details>
   <div id="vpSelectionHeader"><b>STEP 3 저장 경험</b><b id="vpSelectionCount" role="status">선택 ${d.experiences.length} / 5</b></div>
-  <div id="vpCandidates">${candidates.map((x,i)=>`<label class="vpExperienceChoice"><input type="checkbox" data-vp-candidate="${i}" ${d.experiences.some(e=>e.id===x.id)?'checked':''}><span class="vpChoiceText"><small>사실 확인 완료</small><b>${esc(x.title)}</b>${x.role?`<small>역할: ${esc(x.role)}</small>`:''}</span></label>`).join('')||'<p class="help">저장된 경험이 없습니다. STEP 3에서 먼저 경험을 정리하세요.</p>'}</div>
-  <div class="actions"><button type="button" class="btn primary" id="vpGoStep3">새 경험 정리하기 · STEP 3 →</button></div><p class="help">사실 확인 후 돌아오면 목록에 자동으로 추가됩니다.</p><details><summary>STEP 3 없이 직접 입력 (선택)</summary><div class="actions"><button class="btn secondary" id="vpAdd">새 경험 직접 입력</button></div></details><div id="vpExperiences"></div>
+  <div id="vpCandidates">${candidates.map((x,i)=>`<label class="vpExperienceChoice"><input type="checkbox" data-vp-candidate="${i}" ${d.experiences.some(e=>e.id===x.id)?'checked':''}><span class="vpChoiceText"><small>${x.verified?'사실 확인 완료':x.action?'작성 중 · 사실 확인 필요':'경험 이름 저장 · 행동 입력 필요'}</small><b>${esc(x.title)}</b>${x.role?`<small>역할: ${esc(x.role)}</small>`:''}</span></label>`).join('')||'<p class="help">저장된 경험이 없습니다. STEP 3에서 경험 이름을 추가하거나 직접 입력하세요.</p>'}</div>
+  <div class="actions"><button type="button" class="btn primary" id="vpGoStep3">새 경험 정리하기 · STEP 3 →</button></div><p class="help">경험 이름만 저장해도 목록에 표시됩니다. 선택한 뒤 내 행동을 채우세요. 미완성 경험은 제출 전 사실 확인이 필요합니다.</p><details><summary>STEP 3 없이 직접 입력 (선택)</summary><div class="actions"><button class="btn secondary" id="vpAdd">새 경험 직접 입력</button></div></details><div id="vpExperiences"></div>
   <label class="checkRow"><input type="checkbox" id="vpPractice" ${d.practice?'checked':''}>가상 경험으로 연습하기</label></div>
   <div class="summaryBox"><h3>02 · AI 포트폴리오 만들기</h3><p class="help">기획 프롬프트를 복사해 ChatGPT 또는 Claude에 붙여넣고 답변을 가져오세요. 직접 입력한 내용으로 바로 기본 초안을 만들 수도 있습니다.</p>
   <div class="actions"><button class="btn primary" id="vpPlanCopy">AI 기획 프롬프트 복사</button><button class="btn secondary" id="vpDraft">기본 초안 바로 만들기</button></div>

@@ -1,5 +1,5 @@
-import {isInje} from '../injePortfolio.js?v=8';
-import {mountExperienceGuide} from '../experienceGuide.js?v=2';
+import {isInje} from '../injePortfolio.js?v=10';
+import {mountExperienceGuide} from '../experienceGuide.js?v=3';
 const WEEK4_VERSION='experience-competency-step3-v11';
 const COMPETENCY_DICTIONARY=[
   ['C01','의사소통','설명·질문·경청·문서작성·정보전달'],
@@ -39,7 +39,7 @@ export async function render(ctx){
   root.innerHTML=`<section class="card experienceCompetencyWeek4">
     ${styleBlock()}
     <div class="sectionHead"><div><div class="kicker">STEP 3 · EXPERIENCE & COMPETENCY</div><h2>나의 경험에서 직무역량 찾기</h2><p><b>대표 경험 1개</b>를 골라 실제 행동을 확인하고, 다음 직무탐색에 쓸 역량 근거로 정리합니다.</p></div></div>
-    ${injeGuide?'<div class="actions"><button type="button" class="btn outline" id="returnInjePortfolio">STEP 11 포트폴리오로 이동 →</button></div>':''}
+    ${injeGuide?'<div class="callout info"><b>포트폴리오 작성 중이라면</b> 경험 이름만 추가해도 STEP 11에서 나머지를 작성할 수 있습니다. 이동해도 작성 중인 내용은 남습니다.<div class="actions"><button type="button" class="btn outline" id="returnInjePortfolio">작성 내용 저장하고 STEP 11로 이동 →</button></div></div>':''}
     <div class="progress"><span style="width:25%"></span></div>
     <div class="callout info"><b>STEP 3 흐름</b> · 01 경험리스트·대표 경험 선택 → 02 AI 경험 인터뷰 → 03 STAR 사실확인 → 04 역량 확인 → 05 결과 확인 → 06 Career Asset 저장</div>
 
@@ -117,13 +117,13 @@ export async function render(ctx){
   document.getElementById('useRepresentative').addEventListener('click',useRepresentative);
   renderInventory();
   if(injeGuide){
-    mountExperienceGuide(document.getElementById('injeExperienceGuideHost'),entry=>{
+    const guide=mountExperienceGuide(document.getElementById('injeExperienceGuideHost'),entry=>{
       const items=ctx.getState().assessments?.experienceCompetency?.inventory||[];
       if(items.some(x=>x.title===entry.title&&x.category===entry.category))return false;
       ctx.saveState({assessments:{experienceCompetency:{inventory:[...items,{id:crypto.randomUUID(),...entry}]}}});
       renderInventory();return true;
-    });
-    document.getElementById('returnInjePortfolio').onclick=()=>{saveDraft();ctx.navigate(13)};
+    },{initial:saved.guideDraft||{},onChange:guideDraft=>ctx.saveState({assessments:{experienceCompetency:{guideDraft}}})});
+    document.getElementById('returnInjePortfolio').onclick=()=>{guide.savePending();if(v('inventoryTitle'))addInventory();saveDraft();ctx.navigate(13)};
   }
   document.getElementById('addInventory').addEventListener('click',addInventory);
   document.getElementById('inventoryTitle').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addInventory()}});
@@ -184,6 +184,7 @@ export async function render(ctx){
     box.innerHTML=items.length?items.map(x=>`<div class="summaryBox" style="margin-top:8px"><b>${ctx.escapeHtml(x.title)}</b> <small>${ctx.escapeHtml(x.category||'기타')}${injeGuide&&x.guide?.axis?' · '+ctx.escapeHtml(x.guide.axis):''}</small><div class="actions"><button class="btn outline smallBtn" data-inventory-use="${ctx.escapeHtml(x.id)}">이 경험 분석하기</button><button class="btn danger smallBtn" data-inventory-delete="${ctx.escapeHtml(x.id)}">리스트에서 삭제</button></div></div>`).join(''):'<p class="help">생각나는 경험을 추가한 뒤, 내가 한 행동을 구체적으로 설명할 수 있는 경험부터 고르세요.</p>';
     box.querySelectorAll('[data-inventory-use]').forEach(b=>b.addEventListener('click',()=>{
       const x=items.find(x=>x.id===b.dataset.inventoryUse);if(!x)return;
+      if(injeGuide&&v('title')===x.title&&v('category')===x.category){saveDraft();openModule('02');return;}
       if(injeGuide&&v('title')&&v('title')!==x.title&&(v('action')||v('situation')||v('context')||v('aiStructured'))&&!confirm('현재 분석 중인 미저장 내용은 새 경험으로 바뀝니다. 먼저 저장하고 돌아와도 됩니다. 새 경험을 분석할까요?'))return;
       saveWeek4(false);clearForm();set('title',x.title);set('category',x.category);saveDraft();openModule('02');
     }));
@@ -248,7 +249,7 @@ export async function render(ctx){
       const clean=dedupeExperiences(arr);
 
       const current=ctx.getState().assessments?.experienceCompetency||{};
-      ctx.saveState({assessments:{experienceCompetency:{...current,version:WEEK4_VERSION,best3:collectBest3(),representativeKey:selectedRepresentative(),experiences:clean,draft:{},updatedAt:new Date().toISOString()}},artifacts:{experienceMap:experienceMap(clean),competencyMap:competencyMap(clean),experienceDNA:experienceDNA(clean,dna),careerAssetBank:bankFor(clean)}});
+      ctx.saveState({assessments:{experienceCompetency:{...current,version:WEEK4_VERSION,best3:collectBest3(),representativeKey:selectedRepresentative(),experiences:clean,draft:injeGuide?null:{},updatedAt:new Date().toISOString()}},artifacts:{experienceMap:experienceMap(clean),competencyMap:competencyMap(clean),experienceDNA:experienceDNA(clean,dna),careerAssetBank:bankFor(clean)}});
       await ctx.navigate(2);
       openModule('05');
       ctx.toast(`경험을 저장했습니다. 현재 ${clean.length}개 경험이 Experience Map에 있습니다.`);
@@ -389,7 +390,7 @@ ${isInje(state)?'18. 경험 유형에 따라 협업·일정·비용·오류·고
   function clearDraft(){
     const state=ctx.getState(),current=state.assessments?.experienceCompetency||{};
     if(!current.draft||!Object.keys(current.draft).length)return;
-    ctx.saveState({assessments:{experienceCompetency:{...current,draft:{},updatedAt:new Date().toISOString()}}});
+    ctx.saveState({assessments:{experienceCompetency:{...current,draft:injeGuide?null:{},updatedAt:new Date().toISOString()}}});
   }
   function restoreDraft(){
     const d=ctx.getState().assessments?.experienceCompetency?.draft||{};
