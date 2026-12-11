@@ -44,7 +44,7 @@ export function findExperienceGuides(filters={}){
    return (!filters.scope||x.scope===filters.scope)&&(!filters.group||x.group===filters.group)&&(!filters.activity||x.activity===filters.activity);
  });
 }
-export function mountExperienceGuide(host,onRecord){
+export function mountExperienceGuide(host,onRecord,{initial={},onChange=()=>{}}={}){
  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  host.innerHTML=`<style>
  #jfExperienceGuide{padding:16px;background:#fff;border:1px solid var(--line);border-radius:16px}
@@ -75,10 +75,11 @@ export function mountExperienceGuide(host,onRecord){
  <b>② 나와 비슷한 상황 찾기</b>
  <div id="jfGuideStatus" class="help" role="status"></div><div id="jfGuideCards"></div>
  <div id="jfGuidePager" class="actions"></div>
- <div id="jfGuideRecord" class="summaryBox" hidden><b>③ 내 경험 기록하기</b><p id="jfGuideSelected"></p><label>실제 경험 이름 <input id="jfGuideTitle" type="text" maxlength="160" placeholder="예: 카페 아르바이트 고객 응대"></label><p class="help">행동과 결과는 추가한 뒤 기존 AI 인터뷰에서 정리하세요.</p><div class="actions"><button type="button" id="jfGuideSave" class="btn primary">내 경험 리스트에 추가</button><button type="button" id="jfGuideCancel" class="btn outline">취소</button></div><p id="jfGuideRecordStatus" class="help" role="status"></p></div>
+ <div id="jfGuideRecord" class="summaryBox" hidden><b>③ 내 경험 기록하기</b><p id="jfGuideSelected"></p><label>실제 경험 이름 <input id="jfGuideTitle" type="text" maxlength="160" placeholder="예: 카페 아르바이트 고객 응대"></label><p class="help">경험 이름만 추가해도 STEP 11에서 선택할 수 있습니다. 행동과 결과는 STEP 3 또는 STEP 11에서 작성하세요.</p><div class="actions"><button type="button" id="jfGuideSave" class="btn primary">내 경험 리스트에 추가</button><button type="button" id="jfGuideCancel" class="btn outline">취소</button></div><p id="jfGuideRecordStatus" class="help" role="status"></p></div>
  </details>`;
  const el=id=>host.querySelector('#'+id),scope=el('jfGuideScope'),group=el('jfGuideGroup'),activity=el('jfGuideActivity'),axis=el('jfGuideAxis'),query=el('jfGuideSearch');
- let selected=null,page=0,results=[];
+ let selected=null,page=Number(initial?.page)||0,results=[];
+ const persist=()=>onChange({scope:scope.value,group:group.value,activity:activity.value,axis:axis.value,query:query.value,page,selected:selected?{scope:selected.scope,group:selected.group,activity:selected.activity,axis:selected.axis}:null,title:el('jfGuideTitle').value,status:el('jfGuideRecordStatus').textContent});
  const opts=(items,hint)=>'<option value="">'+hint+'</option>'+items.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('');
  function updateGroups(){group.innerHTML=opts(EXPERIENCE_GROUPS.filter(x=>x.scope===scope.value).map(x=>x.group),'활동 분류 선택');updateActivities()}
  function updateActivities(){activity.innerHTML=opts(EXPERIENCE_GROUPS.find(x=>x.scope===scope.value&&x.group===group.value)?.activities||[],'세부 활동 선택')}
@@ -92,12 +93,20 @@ export function mountExperienceGuide(host,onRecord){
   el('jfGuidePager').innerHTML=max>1?`<button type="button" class="btn outline" data-guide-page="-1" ${page===0?'disabled':''}>이전</button><span>${page+1} / ${max}</span><button type="button" class="btn outline" data-guide-page="1" ${page>=max-1?'disabled':''}>다음</button>`:'';
 
  }
- function resetPage(){page=0;showCards()}
+ function resetPage(){page=0;showCards();persist()}
  scope.onchange=()=>{updateGroups();resetPage()};group.onchange=()=>{updateActivities();resetPage()};activity.onchange=axis.onchange=query.oninput=resetPage;
- el('jfGuideCards').onclick=e=>{const b=e.target.closest('[data-jf-guide]');if(!b)return;selected=results[Number(b.dataset.jfGuide)];if(!selected)return;showCards();el('jfGuideSelected').textContent=selected.title;el('jfGuideRecord').hidden=false;el('jfGuideRecordStatus').textContent='';el('jfGuideTitle').focus()};
- el('jfGuidePager').onclick=e=>{const b=e.target.closest('[data-guide-page]');if(b){page+=Number(b.dataset.guidePage);showCards()}};
- el('jfGuideCancel').onclick=()=>{selected=null;el('jfGuideRecord').hidden=true;el('jfGuideTitle').value='';showCards()};
- el('jfGuideSave').onclick=()=>{const title=el('jfGuideTitle').value.trim();if(!selected||!title){el('jfGuideRecordStatus').textContent='내가 실제로 했던 경험의 이름을 입력하세요.';return}const ok=onRecord({title,category:selected.category,guide:{scope:selected.scope,group:selected.group,activity:selected.activity,axis:selected.axis}});el('jfGuideRecordStatus').textContent=ok?'경험 리스트에 추가했습니다. 아래 목록에서 분석할 경험을 고르세요.':'이미 같은 경험이 리스트에 있습니다.';if(ok)el('jfGuideTitle').value=''};
+ el('jfGuideCards').onclick=e=>{const b=e.target.closest('[data-jf-guide]');if(!b)return;selected=results[Number(b.dataset.jfGuide)];if(!selected)return;showCards();el('jfGuideSelected').textContent=selected.title;el('jfGuideRecord').hidden=false;el('jfGuideRecordStatus').textContent='';el('jfGuideTitle').focus();persist()};
+ el('jfGuidePager').onclick=e=>{const b=e.target.closest('[data-guide-page]');if(b){page+=Number(b.dataset.guidePage);showCards();persist()}};
+ el('jfGuideCancel').onclick=()=>{selected=null;el('jfGuideRecord').hidden=true;el('jfGuideTitle').value='';el('jfGuideRecordStatus').textContent='';showCards();persist()};
+ el('jfGuideSave').onclick=()=>{const title=el('jfGuideTitle').value.trim();if(!selected||!title){el('jfGuideRecordStatus').textContent='내가 실제로 했던 경험의 이름을 입력하세요.';return}const ok=onRecord({title,category:selected.category,guide:{scope:selected.scope,group:selected.group,activity:selected.activity,axis:selected.axis}});el('jfGuideRecordStatus').textContent=ok?'경험 이름을 저장했습니다. STEP 11에서 이어서 작성하거나 아래 목록에서 분석하세요.':'이미 같은 경험이 리스트에 있습니다.';if(ok)el('jfGuideTitle').value='';persist()};
  el('jfGuideTitle').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();el('jfGuideSave').click()}};
- updateGroups();showCards();
+ el('jfGuideTitle').oninput=()=>{el('jfGuideRecordStatus').textContent='';persist()};
+ if(initial?.scope)scope.value=initial.scope;updateGroups();
+ if(initial?.group)group.value=initial.group;updateActivities();
+ if(initial?.activity)activity.value=initial.activity;
+ axis.value=initial?.axis||'';query.value=initial?.query||'';
+ if(initial?.selected){const f=initial.selected;selected=findExperienceGuides(f).find(x=>x.scope===f.scope&&x.group===f.group&&x.activity===f.activity&&x.axis===f.axis)||null}
+ if(selected){el('jfGuideSelected').textContent=selected.title;el('jfGuideRecord').hidden=false;el('jfGuideTitle').value=initial?.title||'';el('jfGuideRecordStatus').textContent=initial?.status||''}
+ showCards();
+ return {savePending(){if(selected&&el('jfGuideTitle').value.trim())el('jfGuideSave').click();else persist()}};
 }

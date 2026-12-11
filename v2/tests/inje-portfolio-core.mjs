@@ -1,7 +1,7 @@
 import {findExperienceGuides,PROBLEM_GUIDES,EXPERIENCE_GROUPS} from '../experienceGuide.js';
 import assert from 'node:assert/strict';
 import {writeFile} from 'node:fs/promises';
-import {isInje,portfolioEvidence,planningPrompt,parsePortfolio,designPrompt,visualPrompt,draftPortfolio,jobRequirements,relatedEvidence} from '../injePortfolio.js';
+import {isInje,portfolioEvidence,portfolioCandidates,planningPrompt,parsePortfolio,designPrompt,visualPrompt,draftPortfolio,jobRequirements,relatedEvidence} from '../injePortfolio.js';
 import {kScores,kcaasRows,studentKRecord,xlsx,K_VERSION} from '../kcaasExport.js';
 import {portfolioPptx} from '../portfolioPptx.js';
 import {portfolioScene,portfolioHtml,designSettings,THEMES,fontCss} from '../portfolioDesign.js';
@@ -51,3 +51,14 @@ assert.equal(findExperienceGuides({scope:'교외',group:'아르바이트',activi
 assert.equal(findExperienceGuides({query:'카페 고객',axis:'고객·이용자 불만'}).length,1);
 assert(findExperienceGuides().every(x=>x.problem.endsWith('?')&&x.action.endsWith('?')&&x.result.endsWith('?')));
 console.log('PASS INJE portfolio structure, practice labels, source filtering, K-CAAS valid pair and missing PRE');
+
+const bridge=structuredClone(state);
+bridge.assessments.experienceCompetency.inventory=[{id:'name-only',title:'교육 프로젝트',category:'팀프로젝트'},{id:'same',title:state.assessments.experienceCompetency.experiences[0].title}];
+bridge.assessments.experienceCompetency.draft={title:'교육 프로젝트',category:'팀프로젝트',action:'실습 순서를 설명함',factChecked:true};
+const original=structuredClone(bridge);
+const bridged=portfolioCandidates(bridge);
+assert.equal(bridged.length,2);assert.equal(bridged[1].id,'inventory-name-only');assert.equal(bridged[1].action,'실습 순서를 설명함');assert.equal(bridged[1].verified,false);
+assert.deepEqual(bridge,original);
+bridge.assessments.experienceCompetency.draft=null;
+assert.equal(portfolioCandidates(bridge)[1].action,'');
+console.log('PASS STEP 3 named inventory and draft bridge: source preservation and unverified label');
