@@ -104,6 +104,14 @@ export function parsePortfolio(raw,ex){
   });
   return {slides,checks:Array.isArray(p.checks)?p.checks.slice(0,20).map(x=>clip(x,160)):[]};
 }
+// Ignore only genuinely empty manual placeholders; never discard any written field or attachment.
+export function emptyPortfolioExperience(x,photoIds=[],plan=null){
+ const fields=['title','period','role','situation','task','action','judgment','method','result','evidence'];
+ return typeof x?.id==='string'&&x.id.startsWith('manual-')&&x.verified!==true&&
+  Object.keys(x).every(k=>k==='id'||k==='verified'||fields.includes(k))&&
+  fields.every(k=>x[k]==null||(typeof x[k]==='string'&&!x[k].trim()))&&
+  !photoIds.includes(x.id)&&!plan?.slides?.some(s=>s.experienceId===x.id);
+}
 export function mountVisualPortfolio(host,ctx,jobs){
   const s=ctx.getState(),saved=s.artifacts?.injeVisualPortfolio||{},candidates=portfolioCandidates(s);
   // Keep selected portfolio snapshots intact when their STEP 3 source is completed later.
@@ -115,7 +123,10 @@ export function mountVisualPortfolio(host,ctx,jobs){
   if(!d.job)d.job=initialJob;if(!d.requirements)d.requirements=jobRequirements(s,d.job);
   const initial=designSettings(d);Object.assign(d,{theme:initial.theme,color:initial.primary,secondary:initial.secondary,font:initial.font,headingStyle:initial.heading,iconStyle:initial.icon});
   const images=Object.create(null);let keyVisual=null,keyVisualRequest=0;const view=()=>({...d,images,keyVisual});
-  d.photoIds=Array.isArray(d.photoIds)?d.photoIds:[];if(d.photoIds.length||d.keyVisualAttached)d.confirmed=false;
+  d.photoIds=Array.isArray(d.photoIds)?d.photoIds:[];
+   d.experiences=d.experiences.filter(x=>!emptyPortfolioExperience(x,d.photoIds,d.plan));
+   if(d.photoIds.length||d.keyVisualAttached)d.confirmed=false;
+   const openExperienceIds=new Set(d.experiences.filter(x=>!clip(x.title)||!clip(x.action)).map(x=>x.id));
   let fontFiles=[],fontRequest=0,fontLoading=Promise.resolve(),fontReady=false;
   const esc=v=>ctx.escapeHtml(String(v??'')),el=id=>host.querySelector('#'+id);
   const save=()=>ctx.saveState({artifacts:{injeVisualPortfolio:d}});
@@ -133,14 +144,18 @@ export function mountVisualPortfolio(host,ctx,jobs){
  #vpChatGPT{font-size:13px;font-weight:600;padding:6px 10px;border:1px solid var(--line);border-radius:8px;text-decoration:none;color:#2451a3;background:white}
  #vpKeyVisual details{margin-top:8px} #vpKeyVisual img{display:block;max-width:min(100%,280px);max-height:160px;object-fit:contain;margin:8px 0} #vpKeyVisual img[hidden]{display:none}
  #vpExperiences details>summary{font-weight:700;line-height:1.55;overflow-wrap:anywhere}
+ #vpExperiences details{margin-top:8px;padding:10px 14px}
+ #vpExperienceActions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+ #vpExperienceActions #vpGoStep3{font-size:13px}
+ #vpExperiences label{margin-top:10px}
  @media(max-width:650px){#vpCandidates{grid-template-columns:minmax(0,1fr)}}
  </style>
-  <div class="summaryBox"><h3>01 · 직무와 대표 경험 고르기</h3><p class="help">앞에서 작성한 경험 중 지원 직무와 가까운 1~5개만 선택하세요.</p>
+  <div class="summaryBox"><h3>01 · 직무와 대표 경험 고르기</h3><p class="help">저장한 경험을 선택하거나 여기에서 직접 작성하세요. 최대 5개까지 넣을 수 있습니다.</p>
   <label>지원직무 <input id="vpJob" class="input" list="vpJobs" value="${esc(d.job)}"><datalist id="vpJobs">${options.map(j=>`<option value="${esc(j.title)}"></option>`).join('')}</datalist></label>
   <details><summary>직무 요구 확인 · 선택</summary><textarea id="vpReq" placeholder="STEP 5 직무분석 자동 불러오기">${esc(d.requirements)}</textarea></details>
-  <div id="vpSelectionHeader"><b>STEP 3 저장 경험</b><b id="vpSelectionCount" role="status">선택 ${d.experiences.length} / 5</b></div>
-  <div id="vpCandidates">${candidates.map((x,i)=>`<label class="vpExperienceChoice"><input type="checkbox" data-vp-candidate="${i}" ${d.experiences.some(e=>e.id===x.id)?'checked':''}><span class="vpChoiceText"><small>${x.verified?'사실 확인 완료':x.action?'작성 중 · 사실 확인 필요':'경험 이름 저장 · 행동 입력 필요'}</small><b>${esc(x.title)}</b>${x.role?`<small>역할: ${esc(x.role)}</small>`:''}</span></label>`).join('')||'<p class="help">저장된 경험이 없습니다. STEP 3에서 경험 이름을 추가하거나 직접 입력하세요.</p>'}</div>
-  <div class="actions"><button type="button" class="btn primary" id="vpGoStep3">새 경험 정리하기 · STEP 3 →</button></div><p class="help">경험 이름만 저장해도 목록에 표시됩니다. 선택한 뒤 내 행동을 채우세요. 미완성 경험은 제출 전 사실 확인이 필요합니다.</p><details><summary>STEP 3 없이 직접 입력 (선택)</summary><div class="actions"><button class="btn secondary" id="vpAdd">새 경험 직접 입력</button></div></details><div id="vpExperiences"></div>
+  <div id="vpSelectionHeader"><b>포트폴리오에 넣을 경험</b><b id="vpSelectionCount" role="status">선택 ${d.experiences.length} / 5</b></div>
+  <div id="vpCandidates">${candidates.map((x,i)=>`<label class="vpExperienceChoice"><input type="checkbox" data-vp-candidate="${i}" ${d.experiences.some(e=>e.id===x.id)?'checked':''}><span class="vpChoiceText"><small>${x.verified?'사실 확인 완료':x.action?'작성 중 · 사실 확인 필요':'경험 이름 저장 · 행동 입력 필요'}</small><b>${esc(x.title)}</b>${x.role?`<small>역할: ${esc(x.role)}</small>`:''}</span></label>`).join('')||'<p class="help">저장된 경험이 없습니다. 아래 버튼으로 바로 작성하세요.</p>'}</div>
+  <div class="actions" id="vpExperienceActions"><button type="button" class="btn primary" id="vpAdd">+ 새 경험 직접 작성</button><button type="button" class="btn outline" id="vpGoStep3">STEP 3에서 정리하기 (선택)</button></div><p class="help">STEP 3을 하지 않아도 여기서 작성할 수 있습니다. 선택한 경험은 아래에서 수정하세요.</p><div id="vpExperiences"></div>
   <label class="checkRow"><input type="checkbox" id="vpPractice" ${d.practice?'checked':''}>가상 경험으로 연습하기</label></div>
   <div class="summaryBox"><h3>02 · AI 포트폴리오 만들기</h3><p class="help">기획 프롬프트를 복사해 ChatGPT 또는 Claude에 붙여넣고 답변을 가져오세요. 직접 입력한 내용으로 바로 기본 초안을 만들 수도 있습니다.</p>
   <div class="actions"><button class="btn primary" id="vpPlanCopy">AI 기획 프롬프트 복사</button><button class="btn secondary" id="vpDraft">기본 초안 바로 만들기</button></div>
@@ -153,8 +168,9 @@ export function mountVisualPortfolio(host,ctx,jobs){
   const status=t=>{el('vpStatus').textContent=t;ctx.toast(t)};
   const invalidate=()=>{d.confirmed=false;el('vpConfirm').checked=false;d.stale=true;renderSlides();save()};
   function readSettings(){d.job=el('vpJob').value.trim();d.requirements=el('vpReq').value.trim();d.practice=el('vpPractice').checked;d.font=el('vpFont').value}
-  function renderExperiences(){el('vpSelectionCount').textContent='선택 '+d.experiences.length+' / 5';el('vpExperiences').innerHTML=d.experiences.map((x,i)=>`<details class="summaryBox" ${x.verified?'':'open'}><summary>경험 ${i+1} · ${esc(x.title||'새 경험')}</summary>${[['title','경험명'],['period','기간'],['role','내 역할'],['situation','상황'],['task','해결 목표'],['action','내 행동'],['judgment','판단 이유'],['result','결과'],['evidence','증빙']].map(([k,l])=>`<label>${l}<textarea data-vp-i="${i}" data-vp-key="${k}" rows="2">${esc(x[k])}</textarea></label>`).join('')}<label>실제 증빙 사진 (선택, 현재 화면에서만 유지)<input type="file" accept="image/png,image/jpeg,image/webp" data-vp-photo="${i}"></label><small>${images[x.id]?'사진 첨부 완료':d.photoIds.includes(x.id)?'사진 재첨부 필요':''}</small><button class="btn outline" data-vp-clear-photo="${i}">사진 제외</button><button class="btn outline" data-vp-remove="${i}">이 경험 빼기</button></details>`).join('');
-    el('vpExperiences').querySelectorAll('[data-vp-key]').forEach(a=>a.onchange=()=>{const x=d.experiences[+a.dataset.vpI];if(x[a.dataset.vpKey]!==a.value){x[a.dataset.vpKey]=a.value;x.verified=false;invalidate()}});
+  function renderExperiences(){el('vpSelectionCount').textContent='선택 '+d.experiences.length+' / 5';el('vpExperiences').innerHTML=d.experiences.map((x,i)=>`<details class="summaryBox" data-vp-experience="${i}" ${openExperienceIds.has(x.id)?'open':''}><summary>경험 ${i+1} · ${esc(x.title||'새 경험')} · ${x.verified?'저장 완료':clip(x.title)&&clip(x.action)?'작성됨 · 사실 확인 필요':'작성하기'}</summary>${[['title','경험명'],['period','기간'],['role','내 역할'],['situation','상황'],['task','해결 목표'],['action','내 행동'],['judgment','판단 이유'],['result','결과'],['evidence','증빙']].map(([k,l])=>`<label>${l}${k==='title'||k==='action'?' (필수)':' (선택)'}<textarea data-vp-i="${i}" data-vp-key="${k}" rows="2">${esc(x[k])}</textarea></label>`).join('')}<label>실제 증빙 사진 (선택, 현재 화면에서만 유지)<input type="file" accept="image/png,image/jpeg,image/webp" data-vp-photo="${i}"></label><small>${images[x.id]?'사진 첨부 완료':d.photoIds.includes(x.id)?'사진 재첨부 필요':''}</small><button class="btn outline" data-vp-clear-photo="${i}">사진 제외</button><button class="btn outline" data-vp-remove="${i}">이 경험 빼기</button></details>`).join('');
+    el('vpExperiences').querySelectorAll('[data-vp-experience]').forEach(card=>card.ontoggle=()=>{const x=d.experiences[+card.dataset.vpExperience];if(!x||!card.isConnected)return;if(card.open)openExperienceIds.add(x.id);else openExperienceIds.delete(x.id)});
+     el('vpExperiences').querySelectorAll('[data-vp-key]').forEach(a=>a.oninput=()=>{const x=d.experiences[+a.dataset.vpI];if(x[a.dataset.vpKey]!==a.value){x[a.dataset.vpKey]=a.value;x.verified=false;const summary=a.closest('details').querySelector('summary');summary.textContent='경험 '+(+a.dataset.vpI+1)+' · '+(x.title||'새 경험')+' · '+(clip(x.title)&&clip(x.action)?'작성됨 · 사실 확인 필요':'작성하기');invalidate()}});
     el('vpExperiences').querySelectorAll('[data-vp-clear-photo]').forEach(b=>b.onclick=()=>{const x=d.experiences[+b.dataset.vpClearPhoto];delete images[x.id];d.photoIds=d.photoIds.filter(id=>id!==x.id);d.confirmed=false;el('vpConfirm').checked=false;save();renderExperiences();renderSlides()});
     el('vpExperiences').querySelectorAll('[data-vp-photo]').forEach(a=>a.onchange=async()=>{const x=d.experiences[+a.dataset.vpPhoto],f=a.files?.[0];if(!x||!f)return;try{if(f.size>10*1024*1024)throw Error('사진은 10MB 이하만 가능합니다.');const url=URL.createObjectURL(f),img=new Image();try{img.src=url;await img.decode();const scale=Math.min(1,1400/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);images[x.id]={url:c.toDataURL('image/jpeg',.87),width:c.width,height:c.height};d.photoIds=[...new Set([...d.photoIds,x.id])];d.confirmed=false;el('vpConfirm').checked=false;save();renderSlides();a.nextElementSibling.textContent='사진 첨부 완료';}finally{URL.revokeObjectURL(url)}}catch(e){status(e.message)}});
     el('vpExperiences').querySelectorAll('[data-vp-remove]').forEach(b=>b.onclick=()=>{const removed=d.experiences.splice(+b.dataset.vpRemove,1)[0];d.photoIds=d.photoIds.filter(id=>id!==removed.id);delete images[removed.id];host.querySelectorAll('[data-vp-candidate]').forEach(c=>c.checked=d.experiences.some(x=>x.id===candidates[+c.dataset.vpCandidate].id));renderExperiences();invalidate()});}
@@ -186,9 +202,15 @@ export function mountVisualPortfolio(host,ctx,jobs){
   el('vpJob').onchange=()=>{d.job=el('vpJob').value.trim();el('vpReq').value=jobRequirements(s,d.job);readSettings();invalidate()};
   for(const id of ['vpReq','vpPractice'])el(id).onchange=()=>{readSettings();invalidate()};
   el('vpFont').onchange=()=>{el('vpFontRegular').value='';el('vpFontBold').value='';refreshDesign();changeFont()};
-  host.querySelectorAll('[data-vp-candidate]').forEach(c=>c.onchange=()=>{const x=candidates[+c.dataset.vpCandidate];if(c.checked){if(d.experiences.length>=5){c.checked=false;return status('최대 5개 선택하세요.')}d.experiences.push({...x})}else {d.experiences=d.experiences.filter(e=>e.id!==x.id);d.photoIds=d.photoIds.filter(id=>id!==x.id);delete images[x.id];}renderExperiences();invalidate()});
+  host.querySelectorAll('[data-vp-candidate]').forEach(c=>c.onchange=()=>{const x=candidates[+c.dataset.vpCandidate];if(c.checked){if(d.experiences.some(e=>e.id===x.id))return;
+   const blank=d.experiences.findIndex(e=>emptyPortfolioExperience(e,d.photoIds,d.plan));
+   if(blank>=0){openExperienceIds.delete(d.experiences[blank].id);d.experiences[blank]={...x}}
+   else{if(d.experiences.length>=5){c.checked=false;return status('최대 5개 선택하세요.')}d.experiences.push({...x})}
+   if(!clip(x.title)||!clip(x.action))openExperienceIds.add(x.id)}else {d.experiences=d.experiences.filter(e=>e.id!==x.id);d.photoIds=d.photoIds.filter(id=>id!==x.id);delete images[x.id];}renderExperiences();invalidate()});
   el('vpGoStep3').onclick=()=>{if((Object.keys(images).length||keyVisual)&&!confirm('STEP 3에서 돌아오면 첨부 이미지는 다시 선택해야 합니다. 이동할까요?'))return;readSettings();d.rawDraft=el('vpRaw').value;save();ctx.navigate(2)};
-  el('vpAdd').onclick=()=>{if(d.experiences.length>=5)return status('최대 5개 선택하세요.');d.experiences.push({id:'manual-'+Date.now(),title:'',action:'',verified:false});renderExperiences();invalidate()};
+  el('vpAdd').onclick=()=>{let i=d.experiences.findIndex(e=>emptyPortfolioExperience(e,d.photoIds,d.plan));
+    if(i<0){if(d.experiences.length>=5)return status('최대 5개 선택하세요.');d.experiences.push({id:'manual-'+Date.now(),title:'',action:'',verified:false});i=d.experiences.length-1}
+    openExperienceIds.add(d.experiences[i].id);renderExperiences();invalidate();el('vpExperiences').querySelector('[data-vp-i="'+i+'"][data-vp-key="title"]')?.focus()};
   el('vpPlanCopy').onclick=()=>{try{valid();save();copy(planningPrompt({...d,related:relatedEvidence(s,d)}))}catch(e){status(e.message)}};
   el('vpKeyCopy').onclick=async()=>{try{valid();if(!d.plan||d.stale)throw Error('먼저 포트폴리오 초안을 만들거나 AI 답변을 반영하세요.');const t=visualPrompt(d);el('vpKeyText').value=t;el('vpKeyManual').hidden=false;try{await navigator.clipboard.writeText(t);el('vpKeyManual').open=false;status('이미지 프롬프트를 복사했습니다. ChatGPT에 붙여넣으세요.')}catch{el('vpKeyManual').open=true;el('vpKeyText').focus();el('vpKeyText').select();status('이미지 프롬프트를 직접 복사하세요.')}}catch(e){status(e.message)}};
   const updateKeyVisual=()=>{d.confirmed=false;el('vpConfirm').checked=false;save();renderSlides()};
