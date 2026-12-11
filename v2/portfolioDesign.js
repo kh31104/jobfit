@@ -49,9 +49,20 @@ export function portfolioScene(d,s,i){
  text(60,27,850,24,'JOBFIT INJE   /   CAREER PORTFOLIO',14,p.muted,true);
  if(cover){
   rect(60,148,80,5,accent);
+  const kv=d.keyVisual,hasKey=kv&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(kv.url)&&Number.isFinite(kv.width)&&Number.isFinite(kv.height)&&kv.width>0&&kv.height>0;
+  if(hasKey){
+   text(60,172,550,54,d.job,26,accent,true);
+   text(60,246,550,180,s.title,46,p.ink,true,'left',24);
+   text(60,437,550,79,s.subtitle,23,p.muted,false,'left',16);
+   const scale=Math.min(580/kv.width,350/kv.height),w=kv.width*scale,h=kv.height*scale;
+   rect(630,143,590,366,p.tint,4);
+   sh.push({type:'image',x:635+(580-w)/2,y:151+(350-h)/2,w,h,url:kv.url,alt:'AI 생성 키비주얼 · 실제 증빙 아님'});
+   text(630,515,590,22,'AI 생성 키비주얼 · 실제 증빙 아님',14,p.muted,false,'right');
+  }else{
   text(60,172,1110,54,d.job,26,accent,true);
   text(60,244,1110,180,s.title,52,p.ink,true,'left',28);
   text(60,437,1080,79,s.subtitle,25,p.muted,false,'left',17);
+  }
   const n=s.blocks.length,w=(1160-(n-1)*20)/n;
   s.blocks.forEach((b,j)=>{const x=60+j*(w+20);rect(x,542,w,2,accent);text(x,555,w,28,b.heading,18,accent,true);text(x,586,w,61,b.text,19,p.ink,false,'left',13)});
  }else{
@@ -87,7 +98,7 @@ export function fontCss(fontFiles=[]){
 export function renderPortfolioSlides(d,fontFiles=[]){
  if(!d.plan?.slides?.length)return '';
  const font=fontFiles.length?'JOBFIT-Uploaded':designSettings(d).font==='이사만루체'?'Gong Gothic':'Gmarket Sans TTF';
- return d.plan.slides.map((s,i)=>{const sc=portfolioScene(d,s,i);return `<article class="jfSlide" data-layout="${sc.kind}" style="--jf-font:'${esc(font)}'">${sc.shapes.map(x=>{const pos=`left:${100*x.x/1280}%;top:${100*x.y/720}%;width:${100*x.w/1280}%;height:${100*x.h/720}%`;return x.type==='image'?`<img class="jfShape" alt="학생 제공 실제 증빙" src="${x.url}" style="${pos};object-fit:contain">`:x.type==='rect'?`<div class="jfShape" style="${pos};background:${x.fill};border-radius:${100*x.r/1280}cqw"></div>`:`<div class="jfShape jfText" style="${pos};--sz:${x.size};color:${x.color};font-weight:${x.bold?700:400};text-align:${x.align}">${esc(x.lines.join('\n'))}</div>`}).join('')}</article>`}).join('');
+ return d.plan.slides.map((s,i)=>{const sc=portfolioScene(d,s,i);return `<article class="jfSlide" data-layout="${sc.kind}" style="--jf-font:'${esc(font)}'">${sc.shapes.map(x=>{const pos=`left:${100*x.x/1280}%;top:${100*x.y/720}%;width:${100*x.w/1280}%;height:${100*x.h/720}%`;return x.type==='image'?`<img class="jfShape" alt="${esc(x.alt||'학생 제공 실제 증빙')}" src="${x.url}" style="${pos};object-fit:contain">`:x.type==='rect'?`<div class="jfShape" style="${pos};background:${x.fill};border-radius:${100*x.r/1280}cqw"></div>`:`<div class="jfShape jfText" style="${pos};--sz:${x.size};color:${x.color};font-weight:${x.bold?700:400};text-align:${x.align}">${esc(x.lines.join('\n'))}</div>`}).join('')}</article>`}).join('');
 }
 export function portfolioHtml(d,fontFiles=[],{printControls=false}={}){
  return '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>JOBFIT 포트폴리오</title><style>'+fontCss(fontFiles)+SLIDE_CSS+'body{background:#edf1f5;margin:20px auto;padding:10px;max-width:1280px}.jfPrintTools{padding:12px;margin-bottom:12px;background:#fff;border-radius:8px;font:15px sans-serif}.jfPrintTools button{padding:8px 14px;cursor:pointer}@media print{.jfPrintTools{display:none!important}html,body{margin:0!important;padding:0!important;background:#fff;max-width:none}}</style></head><body>'+(printControls?'<aside class="jfPrintTools"><button type="button" id="jfPrintAgain">인쇄 / PDF로 저장</button><p>PC에서는 인쇄 대상에서 PDF로 저장을, 모바일에서는 공유 또는 인쇄 메뉴에서 PDF 저장을 선택하세요.</p></aside>':'')+'<main class="jfSlideList">'+renderPortfolioSlides(d,fontFiles)+'</main></body></html>';

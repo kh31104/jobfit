@@ -1,6 +1,6 @@
 import base from './pptxBase.js';
 import {xml,zip} from './kcaasExport.js';
-import {portfolioScene} from './portfolioDesign.js?v=4';
+import {portfolioScene} from './portfolioDesign.js?v=6';
 const ns='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const emu=n=>Math.round(n*9525);
 export function portfolioPptx(d){
@@ -16,10 +16,10 @@ export function portfolioPptx(d){
  for(const z of scene.shapes){
   id++;
   if(z.type==='image'){
-   const name='jf-evidence-'+(i+1)+'-'+id+'.jpg',rid='rId'+id;
+   const name=(z.alt?'jf-keyvisual-':'jf-evidence-')+(i+1)+'-'+id+'.jpg',rid='rId'+id;
    files['ppt/media/'+name]=Uint8Array.from(atob(z.url.split(',')[1]),c=>c.charCodeAt(0));
    mediaRels+=rel(rid,'image','../media/'+name);
-   shapes+='<p:pic><p:nvPicPr><p:cNvPr id="'+id+'" name="Student evidence"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="'+rid+'"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="'+emu(z.x)+'" y="'+emu(z.y)+'"/><a:ext cx="'+emu(z.w)+'" cy="'+emu(z.h)+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>';
+   shapes+='<p:pic><p:nvPicPr><p:cNvPr id="'+id+'" name="'+xml(z.alt||'Student evidence')+'" descr="'+xml(z.alt||'학생 제공 실제 증빙')+'"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="'+rid+'"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="'+emu(z.x)+'" y="'+emu(z.y)+'"/><a:ext cx="'+emu(z.w)+'" cy="'+emu(z.h)+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>';
    if(!files['[Content_Types].xml'].includes('Extension="jpg"'))files['[Content_Types].xml']=files['[Content_Types].xml'].replace('</Types>','<Default Extension="jpg" ContentType="image/jpeg"/></Types>');
    continue;
   }

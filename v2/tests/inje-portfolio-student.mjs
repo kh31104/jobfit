@@ -36,6 +36,20 @@ for(const [engine,label,device] of [[chromium,'PC',{}],[chromium,'Android',devic
    await page.waitForFunction(()=>document.querySelector('#vpFontStatus')?.textContent.includes('실제 글꼴 적용 완료'),{},{timeout:60000});
    assert(await page.evaluate(()=>Array.from(document.fonts).filter(f=>f.family.includes('JOBFIT-Uploaded')&&f.status==='loaded').length>=2));
   }
+  await page.locator('#vpKeyVisual summary').first().click();
+  assert.equal(await page.locator('#vpChatGPT').getAttribute('href'),'https://chatgpt.com/');
+  assert.equal(await page.locator('#vpChatGPT').getAttribute('target'),'_blank');
+  await page.locator('#vpKeyCopy').click();
+  await page.waitForSelector('#vpKeyText');
+  assert.match(await page.locator('#vpKeyText').inputValue(),/가상 고객 후기 분석/);
+  assert.match(await page.locator('#vpKeyText').inputValue(),/실제 경험 증빙이 아닙니다/);
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAJCAIAAAC0SDtlAAAAF0lEQVR4nGOUi5rGQApgIkn1qAZaaQAA39MBIG0qLpQAAAAASUVORK5CYII=','base64');
+  await page.locator('#vpKeyFile').setInputFiles({name:'visual.png',mimeType:'image/png',buffer:png});
+  await page.waitForFunction(()=>document.querySelector('#vpKeyStatus')?.textContent.includes('첨부 완료'));
+  assert.equal(await page.locator('#vpPreview .jfSlide').first().locator('img[alt="AI 생성 키비주얼 · 실제 증빙 아님"]').count(),1);
+  assert.equal(await page.locator('#vpPreview .jfSlide').nth(1).locator('img').count(),0);
+  assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).artifacts.injeVisualPortfolio.keyVisualAttached,key),true);
+  assert(!await page.evaluate(k=>localStorage.getItem(k).includes('data:image/jpeg'),key));
   await page.locator('#vpConfirm').check();
   const pending=page.waitForEvent('popup',{timeout:30000});
   await page.locator('#vpPdf').click();
@@ -44,6 +58,7 @@ for(const [engine,label,device] of [[chromium,'PC',{}],[chromium,'Android',devic
   await popup.evaluate(()=>document.fonts.ready.then(()=>true));
   await popup.waitForFunction(()=>Array.from(document.fonts).filter(f=>f.family.includes('JOBFIT-Uploaded')&&f.status==='loaded').length>=2);
   assert.equal(await popup.locator('.jfSlide').count(),3);
+  assert.equal(await popup.locator('.jfSlide').first().locator('img[alt="AI 생성 키비주얼 · 실제 증빙 아님"]').count(),1);
   if(label==='PC'){
    const pdf=await popup.pdf({preferCSSPageSize:true,printBackground:true});
    assert.equal(pdf.subarray(0,4).toString(),'%PDF');
@@ -55,6 +70,9 @@ for(const [engine,label,device] of [[chromium,'PC',{}],[chromium,'Android',devic
   await page.waitForSelector('#vpPreview .jfSlide');
   assert.equal(await page.locator('#vpPreview .jfSlide').count(),3);
   assert.deepEqual(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).assessments.experienceCompetency.experiences,key),before);
+  assert.match(await page.locator('#vpKeyStatus').textContent(),/다시 선택 또는 제외/);
+  await page.locator('#vpKeyRemove').click();
+  assert.equal(await page.locator('#vpPreview img').count(),0);
   await page.locator('#vpGoStep3').click();
   await page.waitForSelector('#jfExperienceGuide',{state:'attached'});
   await page.evaluate(()=>window.JobfitStepAccordion?.openBlock?.(document.getElementById('jfExperienceGuide').closest('.block')));

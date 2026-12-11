@@ -1,4 +1,4 @@
-import {isInje} from '../injePortfolio.js?v=7';
+import {isInje} from '../injePortfolio.js?v=8';
 import {mountExperienceGuide} from '../experienceGuide.js?v=2';
 const WEEK4_VERSION='experience-competency-step3-v11';
 const COMPETENCY_DICTIONARY=[
