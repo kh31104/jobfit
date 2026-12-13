@@ -1,3 +1,4 @@
+import {submitClassroomKcaas} from './classroomBackend.js?v=1';
 import {validKcaas,kScores,kcaasRows,studentKRecord,downloadXlsx,classroomKcaasRecord} from './kcaasExport.js?v=2';
 const WORK24_URL='https://www.work24.go.kr/wk/r/c/1000/jobPsyExamList.do';
 const WORK24_LABELS=['계획성','독립성','자기이해','진로활동경험','자기이해노력','진로수업경험','사회적 지지자원','진로의사결정','적극적 직업탐색','예비적 직업탐색','공식적 직업탐색','비공식적 직업탐색','취업준비노력','취업준비강도'];
@@ -184,9 +185,7 @@ export function bindInjeKcaas(ctx){
     const r=classroomKcaasRecord(ctx.getState(),ctx.courseConfig.course);if(!validKcaas(r.post_measurements?.kcaas))return status('POST 12문항을 먼저 저장하세요.');
     const access=el('injeClassAccess').value.trim().toUpperCase();if(!/^[A-F0-9]{12}$/.test(access))return status('교수님이 알려준 12자리 수업 제출코드를 입력하세요.');
     if(r.context.cohort_id==='INJE-2026-2')r.context.cohort_id='INJE2026';
-    const key='jobfit:classroom-submit:'+r.context.cohort_id+':'+r.participant_code;let device=localStorage.getItem(key);if(!/^[a-f0-9]{64}$/.test(device||'')){device=Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('');localStorage.setItem(key,device);}
-    const c=window.JOBFIT_RESEARCH_CONFIG||{};if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(c.supabaseUrl||'')||!c.publishableKey)throw Error('제출 서버 설정을 확인하세요.');
-    button.disabled=true;const response=await fetch(c.supabaseUrl+'/functions/v1/classroom-kcaas-submit',{method:'POST',headers:{apikey:c.publishableKey,'Content-Type':'application/json'},body:JSON.stringify({record:r,access_code:access,device_token:device})});const result=await response.json();if(!response.ok||result.ok!==true)throw Error(result.error||'제출하지 못했습니다.');
+    button.disabled=true;await submitClassroomKcaas(r,access);
     el('injeClassAccess').value='';status('교수님께 검사결과 제출 완료. 같은 기기에서 다시 제출할 수 있습니다.');
   }catch(e){status(e.message||'제출하지 못했습니다. JSON 파일 저장을 이용하세요.')}finally{update()}};
   el('injeKcaasClassroom').onclick=()=>{try{const r=classroomKcaasRecord(ctx.getState(),ctx.courseConfig.course),url=URL.createObjectURL(new Blob([JSON.stringify(r,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='jobfit-kcaas-'+r.participant_code+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status('교수자 확인용 파일을 저장했습니다. 직접 제출하세요.')}catch(e){status(e.message)}};
