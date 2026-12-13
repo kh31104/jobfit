@@ -102,6 +102,21 @@ try{
   assert(JSON.stringify(pre)===JSON.stringify(after.pre),'PRE was changed by POST');
 
   assert(await page.locator('#injeKcaasGoPre').count()===0,'Valid PRE must not show recovery button');
+  let sentClassroom;
+  await page.route('**/functions/v1/classroom-kcaas-submit',async route=>{
+    const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS'};
+    if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+    sentClassroom=route.request().postDataJSON();
+    return route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({ok:true})});
+  });
+  await page.locator('#injeClassAccess').fill('ABCDEF123456');
+  await page.locator('#injeClassSend').click();
+  await page.waitForFunction(()=>document.querySelector('#injeKcaasStatus')?.textContent.includes('교수님께 검사결과 제출 완료'));
+  assert(sentClassroom?.record?.post_measurements?.kcaas?.items?.length===12,'Classroom POST submission missing');
+  assert(sentClassroom?.record?.pre_measurements?.kcaas?.items?.length===12,'Classroom PRE submission missing');
+  assert(Object.keys(sentClassroom.record).sort().join(',')==='context,participant_code,post_measurements,pre_measurements,schema_version','Classroom submission leaks data');
+  assert(/^[a-f0-9]{64}$/.test(sentClassroom.device_token),'Classroom device token missing');
+  await page.unroute('**/functions/v1/classroom-kcaas-submit');
   const classroomDownload=page.waitForEvent('download');
   await page.locator('#injeKcaasClassroom').click();
   assert((await classroomDownload).suggestedFilename().startsWith('jobfit-kcaas-'),'Classroom result export failed');

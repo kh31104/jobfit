@@ -1,6 +1,6 @@
 import {kScores,kcaasRows,downloadXlsx,normalizeClassroomKcaas,mergeClassroomKcaas} from '../v2/kcaasExport.js?v=2';
 import {WORK24_LABELS,normalizeResearchRecord,mergeResearchRecords,researchRows,toCsv} from './researchData.js';
-import {captureAuthCallback,getSession,instructorBackendStatus,loadCentralResearch,requestMagicLink,signOutInstructor} from './centralBackend.js';
+import {captureAuthCallback,getSession,instructorBackendStatus,loadCentralResearch,requestMagicLink,signOutInstructor,loadClassroomCentral} from './centralBackend.js?v=2';
 
 let records=[],classroomRecords=[];
 const el=id=>document.getElementById(id),fmt=v=>v===null||v===undefined||v===''?'—':String(v),mean=values=>{const nums=values.filter(v=>v!==null&&v!==undefined&&v!=='').map(Number).filter(Number.isFinite);return nums.length?(nums.reduce((a,b)=>a+b,0)/nums.length).toFixed(1):'—'};
@@ -12,6 +12,8 @@ el('fileInput').addEventListener('change',async e=>{
   el('message').textContent=`${accepted.length}개 파일을 불러왔습니다.${errors.length?` 제외 ${errors.length}개 · ${errors.join(' / ')}`:''}`;
 });
 el('classroomKcaasInput').addEventListener('change',async e=>{const accepted=[],errors=[];for(const file of e.target.files){try{accepted.push(normalizeClassroomKcaas(JSON.parse(await file.text())))}catch(err){errors.push(file.name+': '+err.message)}}classroomRecords=mergeClassroomKcaas([...classroomRecords,...accepted]);e.target.value='';renderClassroom();el('classroomMessage').textContent=classroomRecords.length+'명 취합 완료 · '+accepted.length+'개 파일 추가'+(errors.length?' · 제외 '+errors.length+'개: '+errors.join(' / '):'')});
+async function refreshClassroom(){const button=el('classroomCentral');button.disabled=true;try{const data=await loadClassroomCentral(el('cohortSelect').value);classroomRecords=mergeClassroomKcaas(data.records);renderClassroom();el('classroomAccess').textContent=data.access||'제출이 닫혀 있습니다.';el('classroomAccessWrap').hidden=false;el('classroomMessage').textContent='중앙 DB 제출 '+classroomRecords.length+'명 · '+classroomRecords.filter(r=>kScores(r.pre_measurements?.kcaas)).length+'명 PRE 확보';}catch(e){el('classroomMessage').textContent=e.message;el('classroomAccessWrap').hidden=true;}finally{button.disabled=!getSession()}}
+el('classroomCentral').onclick=refreshClassroom;
 el('classroomPick').onclick=()=>el('classroomKcaasInput').click();
 el('classroomExcel').onclick=()=>downloadXlsx(kcaasRows(classroomRecords),'JOBFIT-KCAAS-수업-전체.xlsx');
 el('classroomClear').onclick=()=>{classroomRecords=[];renderClassroom();if(el('detail').open)el('detail').close();el('classroomMessage').textContent='검사 화면만 비웠습니다. 학생의 원본은 변경되지 않습니다.'};
@@ -23,7 +25,7 @@ el('jsonBtn').addEventListener('click',()=>download(new Blob([JSON.stringify({sc
 el('closeDetail').addEventListener('click',()=>el('detail').close());
 el('magicLinkBtn').addEventListener('click',async()=>{try{await requestMagicLink(el('instructorEmail').value);setCentralStatus('로그인 링크를 보냈습니다. 메일에서 링크를 눌러 이 화면으로 돌아오세요.','good')}catch(err){setCentralStatus(err.message,'error')}});
 el('centralLoadBtn').addEventListener('click',async()=>{try{setCentralStatus('중앙 연구데이터를 불러오는 중입니다.');const loaded=(await loadCentralResearch(el('cohortSelect').value)).map(normalizeResearchRecord);records=mergeResearchRecords(loaded);render();el('message').textContent=`중앙 DB에서 ${records.length}명의 최신 연구자료를 불러왔습니다.`;setCentralStatus('교수자 인증 완료 · 중앙 DB 연결됨','good')}catch(err){setCentralStatus(err.message,'error')}});
-el('signOutBtn').addEventListener('click',async()=>{await signOutInstructor();records=[];render();updateCentralPanel()});
+el('signOutBtn').addEventListener('click',async()=>{await signOutInstructor();records=[];classroomRecords=[];render();renderClassroom();el('classroomAccess').textContent='';el('classroomAccessWrap').hidden=true;if(el('detail').open)el('detail').close();updateCentralPanel()});
 
 function render(){
   const rows=researchRows(records),krows=kcaasRows(records),preWork=records.map(r=>average(r.pre_measurements?.work24_job_readiness?.scores)),preCaas=records.map(r=>kScores(r.pre_measurements?.kcaas)?.total);
@@ -46,5 +48,5 @@ function average(values){const nums=(values||[]).map(Number).filter(Number.isFin
 function safe(v){return escapeHtml(fmt(v))}function escapeHtml(s){return String(s).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}
 function download(blob,name){if(!records.length)return;const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)}function date(){return new Date().toISOString().slice(0,10)}
 function setCentralStatus(message,type=''){el('centralStatus').textContent=message;el('centralStatus').className=type}
-function updateCentralPanel(){const status=instructorBackendStatus(),session=getSession(),enabled=status.enabled;el('instructorEmail').disabled=!enabled||!!session;el('magicLinkBtn').disabled=!enabled||!!session;el('centralLoadBtn').disabled=!enabled||!session;el('signOutBtn').disabled=!session;if(!enabled)setCentralStatus('운영 DB는 준비되었습니다. 교수자 계정과 연구동의 승인 후 중앙 로그인을 활성화합니다. 파일 취합 모드는 지금 사용할 수 있습니다.');else if(session)setCentralStatus('교수자 로그인 완료 · 중앙 DB에서 자료를 불러올 수 있습니다.','good');else setCentralStatus('등록된 교수자 이메일로 로그인 링크를 받아 접속하세요.')}
-captureAuthCallback();updateCentralPanel();render();renderClassroom();
+function updateCentralPanel(){const status=instructorBackendStatus(),session=getSession(),enabled=status.enabled;el('instructorEmail').disabled=!enabled||!!session;el('magicLinkBtn').disabled=!enabled||!!session;el('centralLoadBtn').disabled=!enabled||!session;el('signOutBtn').disabled=!session;el('classroomCentral').disabled=!enabled||!session;if(!enabled)setCentralStatus('운영 DB는 준비되었습니다. 교수자 계정과 연구동의 승인 후 중앙 로그인을 활성화합니다. 파일 취합 모드는 지금 사용할 수 있습니다.');else if(session)setCentralStatus('교수자 로그인 완료 · 중앙 DB에서 자료를 불러올 수 있습니다.','good');else setCentralStatus('등록된 교수자 이메일로 로그인 링크를 받아 접속하세요.')}
+await captureAuthCallback();updateCentralPanel();render();renderClassroom();if(getSession())await refreshClassroom();
