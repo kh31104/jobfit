@@ -26,6 +26,32 @@ export function studentKRecord(s,course){
   const m=s.research?.measurements||{},make=x=>x?.kcaas?{captured_at:x.kcaas.capturedAt||x.capturedAt||null,kcaas:{...x.kcaas,wording_version:x.kcaas.wordingVersion}}:null;
   return {participant_code:s.profile?.anonCode||'',context:{cohort_id:course||s.profile?.courseCode||''},pre_measurements:make(m.pre),post_measurements:make(m.post)};
 }
+// Classroom-only files are separate from consent-gated research submissions.
+export const K_CLASSROOM_SCHEMA='jobfit-kcaas-classroom-v1';
+export function normalizeClassroomKcaas(input){
+  if(input?.schema_version!==K_CLASSROOM_SCHEMA)throw Error('학기 말 검사결과 JSON 파일이 아닙니다.');
+  const code=String(input.participant_code||'').trim(),cohort=String(input.context?.cohort_id||'').trim();
+  if(!/^[A-Za-z0-9_-]{1,40}$/.test(code)||!/^INJE[A-Za-z0-9_-]{0,36}$/.test(cohort))throw Error('익명코드 또는 수업코드를 확인하세요.');
+  const clean=m=>{
+    if(!validKcaas(m?.kcaas))return null;
+    return {captured_at:typeof m.captured_at==='string'?m.captured_at.slice(0,80):null,kcaas:{wording_version:K_VERSION,items:[...m.kcaas.items]}};
+  };
+  const pre=clean(input.pre_measurements),post=clean(input.post_measurements);
+  if(!pre&&!post)throw Error('유효한 PRE 또는 POST 검사 결과가 없습니다.');
+  return {schema_version:K_CLASSROOM_SCHEMA,participant_code:code,context:{cohort_id:cohort},pre_measurements:pre,post_measurements:post};
+}
+export function classroomKcaasRecord(state,course){
+  return normalizeClassroomKcaas({schema_version:K_CLASSROOM_SCHEMA,...studentKRecord(state,course)});
+}
+export function mergeClassroomKcaas(records){
+  const byCode=new Map();
+  const newer=(old,next)=>!next?old:!old?next:(Date.parse(next.captured_at||'')||0)>=(Date.parse(old.captured_at||'')||0)?next:old;
+  for(const input of records){
+    const r=normalizeClassroomKcaas(input),key=r.context.cohort_id+'|'+r.participant_code,old=byCode.get(key);
+    byCode.set(key,old?{...old,pre_measurements:newer(old.pre_measurements,r.pre_measurements),post_measurements:newer(old.post_measurements,r.post_measurements)}:r);
+  }
+  return [...byCode.values()].sort((a,b)=>(a.context.cohort_id+'|'+a.participant_code).localeCompare(b.context.cohort_id+'|'+b.participant_code));
+}
 // Minimal XLSX using uncompressed ZIP and inline text cells, no remote dependency.
 export const xml=s=>String(s??'').replace(/[\u0000-\u0008\u000B-\u000C\u000E-\u001F]/g,'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 export function zip(files,mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'){const enc=new TextEncoder(),chunks=[],central=[];let offset=0;const u16=(v,o,n)=>v.setUint16(o,n,true),u32=(v,o,n)=>v.setUint32(o,n>>>0,true);for(const [name,body] of Object.entries(files)){const n=enc.encode(name),b=body instanceof Uint8Array?body:enc.encode(body);let crc=0xffffffff;for(const x of b){crc^=x;for(let k=0;k<8;k++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}crc=(crc^0xffffffff)>>>0;const h=new Uint8Array(30+n.length),v=new DataView(h.buffer);u32(v,0,0x04034b50);u16(v,4,20);u32(v,14,crc);u32(v,18,b.length);u32(v,22,b.length);u16(v,26,n.length);h.set(n,30);chunks.push(h,b);const c=new Uint8Array(46+n.length),w=new DataView(c.buffer);u32(w,0,0x02014b50);u16(w,4,20);u16(w,6,20);u32(w,16,crc);u32(w,20,b.length);u32(w,24,b.length);u16(w,28,n.length);u32(w,42,offset);c.set(n,46);central.push(c);offset+=h.length+b.length}const size=central.reduce((n,c)=>n+c.length,0),end=new Uint8Array(22),v=new DataView(end.buffer);u32(v,0,0x06054b50);u16(v,8,central.length);u16(v,10,central.length);u32(v,12,size);u32(v,16,offset);return new Blob([...chunks,...central,end],{type:mime})}
