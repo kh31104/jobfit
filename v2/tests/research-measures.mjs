@@ -57,7 +57,7 @@ try{
   await page.locator('#vpAdd').click();
   await page.locator('[data-vp-key="title"]').fill('가상 후기 분류');
   await page.locator('[data-vp-key="action"]').fill('가상 후기 60건을 분류했다');
-  await page.locator('#vpPractice').check();
+  assert.equal(await page.locator('#vpPractice').count(),0,'Practice checkbox must not be rendered');
   const experienceId=await page.evaluate(()=>JSON.parse(localStorage.getItem('jobfit:v2:learner')).artifacts.injeVisualPortfolio.experiences[0].id);
   const mk=(kind,id,title)=>({kind,experienceId:id,title,subtitle:'가상 학생',blocks:[{heading:'내 행동',text:'가상 후기 60건을 분류했다'}],insight:'연습용',evidence:'가상 자료',layout:kind==='solution'?'process':kind});
   await page.locator('#vpDraft').click();
