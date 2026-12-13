@@ -76,4 +76,19 @@ await run('Instructor dashboard whitelists research-only files',async page=>{
   assert(await page.locator('#count').textContent()==='1','Dashboard did not count imported student');assert((await page.locator('body').textContent()).includes('JF26-DASH01'),'Anonymous code missing');assert(!(await page.locator('body').textContent()).includes('교수자 화면에 보이면 안 되는 원문'),'Raw activity text leaked');await page.locator('.codeLink').click();assert((await page.locator('#detail').textContent()).includes('경제적 취약성 적응도'),'Detailed Work24 score labels missing');
 });
 
+await run('Instructor classroom K-CAAS paired scores without research data',async page=>{
+  await page.goto(instructorBase,{waitUntil:'networkidle'});
+  const item=(n)=>({captured_at:'2026-09-01',kcaas:{wording_version:'K-CAAS-SF-KR-2020-v1',items:Array(12).fill(n)}});
+  const record=(code,pre,post)=>({schema_version:'jobfit-kcaas-classroom-v1',participant_code:code,context:{cohort_id:'INJE2026'},pre_measurements:pre,post_measurements:post,rawVoice:'MUST NOT DISPLAY'});
+  await page.locator('#classroomKcaasInput').setInputFiles([record('JF26-PAIRED',item(3),item(4)),record('JF26-MISSING',null,item(4))].map(r=>({name:r.participant_code+'.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(r))})));
+  await page.waitForFunction(()=>document.querySelectorAll('#classroomRows tr').length===2);
+  assert(await page.locator('#count').textContent()==='0','Classroom files must not populate research list');
+  await page.locator('.classroomCode').filter({hasText:'JF26-PAIRED'}).click();
+  assert(await page.locator('#pairedKcaasTable tbody tr').count()===5,'Five K-CAAS areas must render');
+  assert((await page.locator('#pairedKcaasTable tbody tr').last().textContent()).includes('3.004.001.00'),'Paired scores incorrect');
+  await page.locator('#closeDetail').click();
+  await page.locator('.classroomCode').filter({hasText:'JF26-MISSING'}).click();
+  assert((await page.locator('#pairedKcaasTable tbody tr').last().textContent()).includes('—4.00—'),'Absent PRE must not compute change');
+  assert(!(await page.locator('#detail').textContent()).includes('MUST NOT DISPLAY'),'Classroom raw text leaked');
+});
 await browser.close();if(failed)process.exit(1);
