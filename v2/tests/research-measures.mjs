@@ -57,7 +57,7 @@ try{
   await page.locator('#vpAdd').click();
   await page.locator('[data-vp-key="title"]').fill('가상 후기 분류');
   await page.locator('[data-vp-key="action"]').fill('가상 후기 60건을 분류했다');
-  assert.equal(await page.locator('#vpPractice').count(),0,'Practice checkbox must not be rendered');
+  assert(await page.locator('#vpPractice').count()===0,'Practice checkbox must not be rendered');
   const experienceId=await page.evaluate(()=>JSON.parse(localStorage.getItem('jobfit:v2:learner')).artifacts.injeVisualPortfolio.experiences[0].id);
   const mk=(kind,id,title)=>({kind,experienceId:id,title,subtitle:'가상 학생',blocks:[{heading:'내 행동',text:'가상 후기 60건을 분류했다'}],insight:'연습용',evidence:'가상 자료',layout:kind==='solution'?'process':kind});
   await page.locator('#vpDraft').click();
@@ -114,6 +114,25 @@ try{
   await page.reload({waitUntil:'networkidle'});
   assert(await page.locator('[data-measure="pre-kcaas"]').count()===12,'authorization should persist through reload in one tab session');
 
+  const instructorUrl=new URL(base.endsWith('/v2/')?'../instructor/':'./instructor/',base).href;
+  await page.goto(instructorUrl,{waitUntil:'networkidle'});
+  const item=n=>({captured_at:'2026-09-01',kcaas:{wording_version:K_VERSION,items:Array(12).fill(n)}});
+  const classroom=(code,pre,post)=>({schema_version:'jobfit-kcaas-classroom-v1',participant_code:code,context:{cohort_id:'INJE2026'},pre_measurements:pre,post_measurements:post,rawVoice:'MUST NOT DISPLAY'});
+  await page.locator('#classroomKcaasInput').setInputFiles([classroom('JF26-PAIRED',item(3),item(4)),classroom('JF26-MISSING',null,item(4))].map(r=>({name:r.participant_code+'.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(r))})));
+  await page.waitForFunction(()=>document.querySelectorAll('#classroomRows tr').length===2);
+  assert(await page.locator('#count').textContent()==='0','Classroom data must stay separate from research data');
+  await page.locator('.classroomCode').filter({hasText:'JF26-PAIRED'}).click();
+  assert(await page.locator('#pairedKcaasTable tbody tr').count()===5,'Five paired domains must render');
+  assert((await page.locator('#pairedKcaasTable tbody tr').last().textContent()).includes('3.004.001.00'),'Incorrect paired change');
+  await page.locator('#closeDetail').click();
+  await page.locator('.classroomCode').filter({hasText:'JF26-MISSING'}).click();
+  assert((await page.locator('#pairedKcaasTable tbody tr').last().textContent()).includes('—4.00—'),'Missing PRE must not compute change');
+  assert(!(await page.locator('#detail').textContent()).includes('MUST NOT DISPLAY'),'Private narrative leaked');
+  await page.locator('#closeDetail').click();
+  const classroomXlsx=page.waitForEvent('download');
+  await page.locator('#classroomExcel').click();
+  assert((await classroomXlsx).suggestedFilename().endsWith('.xlsx'),'Classroom Excel failed');
+  console.log('PASS classroom paired scores, missing PRE, separate data and Excel download');
   if(errors.length)throw new Error(errors.join('\n'));
   console.log('PASS restricted measure pipeline with STEP2 pre-SUDCO removed');
 }finally{
