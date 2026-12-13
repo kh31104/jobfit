@@ -101,8 +101,16 @@ try{
   const after=await page.evaluate(()=>JSON.parse(localStorage.getItem('jobfit:v2:learner')).research.measurements);
   assert(JSON.stringify(pre)===JSON.stringify(after.pre),'PRE was changed by POST');
 
-  await page.locator('.stepBtn[data-step="0"]').click();
+  assert(await page.locator('#injeKcaasGoPre').count()===0,'Valid PRE must not show recovery button');
+  const classroomDownload=page.waitForEvent('download');
+  await page.locator('#injeKcaasClassroom').click();
+  assert((await classroomDownload).suggestedFilename().startsWith('jobfit-kcaas-'),'Classroom result export failed');
+  await page.evaluate(()=>{const k='jobfit:v2:learner',s=JSON.parse(localStorage.getItem(k));delete s.research.measurements.pre;localStorage.setItem(k,JSON.stringify(s))});
+  await page.reload({waitUntil:'networkidle'});await page.locator('#injePostTab').click();
+  assert(await page.locator('#injeKcaasGoPre').isVisible(),'Missing PRE must show recovery button');
+  await page.locator('#injeKcaasGoPre').click();
   await page.waitForSelector('[data-measure="pre-kcaas"]');
+  assert(await page.evaluate(()=>!JSON.parse(localStorage.getItem('jobfit:v2:learner')).research.measurements.pre?.kcaas),'Recovery navigation must not create PRE');
   await page.reload({waitUntil:'networkidle'});
   assert(await page.locator('[data-measure="pre-kcaas"]').count()===12,'authorization should persist through reload in one tab session');
 
